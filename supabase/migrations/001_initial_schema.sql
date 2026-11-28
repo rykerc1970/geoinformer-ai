@@ -90,3 +90,7 @@ create policy "Allow public read scans"
   on public.scans for select
   to anon, authenticated
   using (true);
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.scale_calibrations, public.scans to anon, authenticated;
+grant all on public.scale_calibrations, public.scans to service_role;
