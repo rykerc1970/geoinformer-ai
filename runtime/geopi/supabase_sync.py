@@ -181,7 +181,7 @@ def _upload_storage_file(
     headers["Content-Type"] = "image/webp" if local_file.suffix.lower() == ".webp" else "image/jpeg"
     url = f"{supabase_url}/storage/v1/object/{bucket}/{object_path}"
     resp = client.post(url, headers=headers, content=local_file.read_bytes())
-    resp.raise_for_status()
+    if resp.is_error: raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
     public_url = f"{supabase_url}/storage/v1/object/public/{bucket}/{object_path}"
     return object_path, public_url
 
@@ -200,7 +200,7 @@ def _upsert_rows(
     headers["Prefer"] = "resolution=merge-duplicates,return=minimal"
     url = f"{supabase_url}/rest/v1/{table}?on_conflict=id"
     resp = client.post(url, headers=headers, json=rows)
-    resp.raise_for_status()
+    if resp.is_error: raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
 
 
 def sync_once(

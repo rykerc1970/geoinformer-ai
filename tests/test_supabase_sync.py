@@ -50,6 +50,8 @@ def test_sync_once_uploads_images_and_skips_unchanged(tmp_path: Path):
         calibration_method="two_point_linear",
         driver_version="lgpio-hx711-v1",
         reference_points_json=json.dumps([{"mass_g": 350.0, "counts": 1010029.0}]),
+        repeatability_g=None,
+        linearity_error_g=None,
     )
     db.initialize([], legacy_cal=cal)
 
