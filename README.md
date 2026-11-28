@@ -2,6 +2,11 @@
 
 Smart Rock Identification and Measurement Station for the Classroom (Sharkya STEM School - Grade 12 - Group 22307).
 
+## Exhibition & Design Requirement Docs
+- [1. Dataset & ML/DL Evaluation Rubric](docs/01_DATASET_AND_ML_RUBRIC.md)
+- [2. AI Accuracy Evidence (92.18% Selective Accuracy)](docs/02_AI_ACCURACY_EVIDENCE.md)
+- [3. Sensor Calibration Report (HX711 Load Cell & OV5647 Camera)](docs/03_SENSOR_CALIBRATION_REPORT.md)
+
 ## Hardware Setup (Raspberry Pi 3 Model B - 64-bit OS)
 - Camera: Raspberry Pi Camera Module v1.3 (OV5647, 1296x972) via picamera2 / libcamera. Camera settings live in runtime/geopi/camera.py.
 - Load Cell + HX711: 1 kg load cell, Gain 128, Channel A, 10 SPS via lgpio:
