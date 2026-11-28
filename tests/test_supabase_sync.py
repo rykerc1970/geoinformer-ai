@@ -8,7 +8,7 @@ from PIL import Image
 
 from runtime.geopi.config import GeoPiConfig
 from runtime.geopi.database import Database
-from runtime.geopi.schemas import ScaleCalibrationRecord
+from runtime.geopi.scale import ScaleCalibrationRecord
 from runtime.geopi.supabase_sync import build_supabase_headers, sync_once
 
 
@@ -54,13 +54,13 @@ def test_sync_once_uploads_images_and_skips_unchanged(tmp_path: Path):
     db.initialize([], legacy_cal=cal)
 
     img_rel = "media/scans/2026/11/scan-1.jpg"
-    thumb_rel = "media/thumbnails/2026/11/scan-1.jpg"
-    for rel in (img_rel, thumb_rel):
+    thumb_rel = "media/thumbnails/2026/11/scan-1.webp"
+    for rel, fmt in ((img_rel, "JPEG"), (thumb_rel, "WEBP")):
         p = data_root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", (16, 16), (120, 100, 80)).save(p, format="JPEG")
+        Image.new("RGB", (16, 16), (120, 100, 80)).save(p, format=fmt)
 
-    db.insert_scan(
+    db.create_scan_with_event(
         {
             "id": "scan-1",
             "idempotency_key": "idem-1",
@@ -72,12 +72,22 @@ def test_sync_once_uploads_images_and_skips_unchanged(tmp_path: Path):
             "runner_up_specimen_id": None,
             "runner_up_name": "Galena",
             "runner_up_score": 0.04,
-            "decision_status": "accepted",
+            "decision_status": "accepted_prediction",
             "rejection_reason": None,
             "all_scores_json": json.dumps([{"id": "pyrite", "score": 0.92}]),
             "model_version": "v1.0.0",
             "preprocessing_version": "pp-v1.0.0",
             "calibration_version": "cal-v1.0.0",
+            "capture_ms": 120.0,
+            "quality_check_ms": 40.0,
+            "preprocess_ms": 45.0,
+            "inference_ms": 100.0,
+            "lookup_ms": 1.0,
+            "persistence_ms": 15.0,
+            "total_pipeline_ms": 321.0,
+            "blur_score": 450.0,
+            "exposure_status": "ok",
+            "framing_status": "ok",
             "captured_image_path": img_rel,
             "thumbnail_path": thumb_rel,
             "media_status": "ok",
@@ -86,7 +96,9 @@ def test_sync_once_uploads_images_and_skips_unchanged(tmp_path: Path):
             "mass_source": "hx711",
             "mass_calibration_id": "cal-v1",
             "mass_calibration_version": 1,
-        }
+        },
+        "scan:created",
+        {"scan_id": "scan-1"},
     )
     db.close()
 

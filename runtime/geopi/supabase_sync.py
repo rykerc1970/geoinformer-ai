@@ -178,7 +178,7 @@ def _upload_storage_file(
 ) -> tuple[str, str]:
     headers = build_supabase_headers(secret_key)
     headers["x-upsert"] = "true"
-    headers["Content-Type"] = "image/jpeg"
+    headers["Content-Type"] = "image/webp" if local_file.suffix.lower() == ".webp" else "image/jpeg"
     url = f"{supabase_url}/storage/v1/object/{bucket}/{object_path}"
     resp = client.post(url, headers=headers, content=local_file.read_bytes())
     resp.raise_for_status()
