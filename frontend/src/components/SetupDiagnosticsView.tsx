@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Activity, Camera, Database, HardDrive, Scale } from 'lucide-react';
 import type {
+  BackupResult,
   BenchmarkResult,
   HealthPayload,
   ScaleCalibrationRecord,
@@ -12,26 +13,53 @@ interface SetupDiagnosticsViewProps {
   health: HealthPayload;
   scale: ScaleStatus;
   calibrations: ScaleCalibrationRecord[];
-  onTestCapture: () => void;
-  onTare: (confirm: boolean, allowPanShift?: boolean) => void;
-  onCalibrate: (knownMassG: number, note: string) => { ok: boolean; message: string };
+  isCapturing?: boolean;
+  onTestCapture: () => void | Promise<void>;
+  onTare: (confirm: boolean, allowPanShift?: boolean) => void | Promise<void>;
+  onCalibrate: (
+    knownMassG: number,
+    note: string
+  ) => Promise<{ ok: boolean; message: string }> | { ok: boolean; message: string };
+  onRunBenchmark?: () => Promise<BenchmarkResult>;
+  onCreateBackup?: () => Promise<BackupResult>;
 }
 
 export function SetupDiagnosticsView({
   health,
   scale,
   calibrations,
+  isCapturing = false,
   onTestCapture,
   onTare,
   onCalibrate,
+  onRunBenchmark,
+  onCreateBackup,
 }: SetupDiagnosticsViewProps) {
   const [benchmark, setBenchmark] = useState<BenchmarkResult | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isBenchmarking, setIsBenchmarking] = useState(false);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isCalibrating, setIsCalibrating] = useState(false);
   const [knownMassInput, setKnownMassInput] = useState('350.0');
   const [calNoteInput, setCalNoteInput] = useState('');
   const [calFeedback, setCalFeedback] = useState<string | null>(null);
 
-  const handleRunBenchmark = () => {
+  const handleRunBenchmark = async () => {
+    if (isBenchmarking) return;
+    setActionError(null);
+    if (onRunBenchmark) {
+      setIsBenchmarking(true);
+      try {
+        const res = await onRunBenchmark();
+        setBenchmark(res);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Failed to run benchmark.');
+      } finally {
+        setIsBenchmarking(false);
+      }
+      return;
+    }
     setBenchmark({
       runs: 20,
       num_threads: health.model.num_threads,
@@ -42,7 +70,22 @@ export function SetupDiagnosticsView({
     });
   };
 
-  const handleBackup = () => {
+  const handleBackup = async () => {
+    if (isBackingUp) return;
+    setActionError(null);
+    if (onCreateBackup) {
+      setIsBackingUp(true);
+      try {
+        const res = await onCreateBackup();
+        const mb = (res.size_bytes / (1024 * 1024)).toFixed(2);
+        setBackupNotice(`Snapshot archived locally: ${res.backup_file} (${mb} MiB · SQLite WAL + media)`);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Failed to create local backup.');
+      } finally {
+        setIsBackingUp(false);
+      }
+      return;
+    }
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
     setBackupNotice(`Snapshot archived locally: geopi-backup-${ts}.zip (SQLite WAL + media)`);
   };
@@ -59,14 +102,21 @@ export function SetupDiagnosticsView({
     URL.revokeObjectURL(url);
   };
 
-  const handleSubmitCalibration = () => {
+  const handleSubmitCalibration = async () => {
     const parsed = Number(knownMassInput);
     if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1000) {
       setCalFeedback('Enter a valid reference mass between 0.1 g and 1000.0 g.');
       return;
     }
-    const res = onCalibrate(parsed, calNoteInput);
-    setCalFeedback(res.message);
+    setIsCalibrating(true);
+    try {
+      const res = await onCalibrate(parsed, calNoteInput);
+      setCalFeedback(res.message);
+    } catch (err) {
+      setCalFeedback(err instanceof Error ? err.message : 'Calibration request failed.');
+    } finally {
+      setIsCalibrating(false);
+    }
   };
 
   return (
@@ -84,25 +134,28 @@ export function SetupDiagnosticsView({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={onTestCapture}
+            onClick={() => void onTestCapture()}
+            disabled={isCapturing}
             className="btn btn-md btn-secondary"
           >
             <Camera className="w-4 h-4" aria-hidden="true" />
-            <span>Test Camera Capture</span>
+            <span>{isCapturing ? 'Capturing...' : 'Test Camera Capture'}</span>
           </button>
           <button
             type="button"
-            onClick={handleRunBenchmark}
+            onClick={() => void handleRunBenchmark()}
+            disabled={isBenchmarking}
             className="btn btn-md btn-secondary"
           >
-            Run 20-Run Benchmark
+            {isBenchmarking ? 'Benchmarking...' : 'Run 20-Run Benchmark'}
           </button>
           <button
             type="button"
-            onClick={handleBackup}
+            onClick={() => void handleBackup()}
+            disabled={isBackingUp}
             className="btn btn-md btn-secondary"
           >
-            Create Local Backup
+            {isBackingUp ? 'Archiving...' : 'Create Local Backup'}
           </button>
           <button
             type="button"
@@ -114,7 +167,7 @@ export function SetupDiagnosticsView({
         </div>
       </div>
 
-      {(benchmark || backupNotice) && (
+      {(benchmark || backupNotice || actionError) && (
         <div className="panel-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           {benchmark && (
             <div className="font-mono tabular-nums text-[var(--text-primary)]">
@@ -125,10 +178,12 @@ export function SetupDiagnosticsView({
           {backupNotice && (
             <div className="text-emerald-700 dark:text-emerald-400 font-semibold">{backupNotice}</div>
           )}
+          {actionError && (
+            <div className="text-rose-700 dark:text-rose-400 font-semibold">{actionError}</div>
+          )}
         </div>
       )}
 
-      {/* Telemetry Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="panel-card overflow-hidden">
           <div className="panel-ribbon px-4 py-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide">
@@ -144,17 +199,17 @@ export function SetupDiagnosticsView({
             </div>
             <div className="flex justify-between">
               <dt className="text-[var(--text-muted)]">CPU Temp</dt>
-              <dd>{health.host.cpu_temp_c} °C</dd>
+              <dd>{health.host.cpu_temp_c !== null ? `${health.host.cpu_temp_c} °C` : '—'}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-[var(--text-muted)]">Process RSS</dt>
               <dd>
-                {health.host.process_rss_mb} / {health.host.system_total_mb} MiB
+                {health.host.process_rss_mb ?? '—'} / {health.host.system_total_mb ?? '—'} MiB
               </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-[var(--text-muted)]">Throttling</dt>
-              <dd>{health.host.throttled_raw}</dd>
+              <dd>{health.host.throttled_raw ?? health.host.throttling?.raw ?? 'unknown'}</dd>
             </div>
           </dl>
         </div>
@@ -247,7 +302,6 @@ export function SetupDiagnosticsView({
         </div>
       </div>
 
-      {/* Guided Tare & Calibration Wizard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section className="lg:col-span-5 panel-card p-5 space-y-4">
           <div className="flex items-center gap-2">
@@ -270,7 +324,7 @@ export function SetupDiagnosticsView({
               </p>
               <button
                 type="button"
-                onClick={() => onTare(true, true)}
+                onClick={() => void onTare(true, true)}
                 className="btn btn-md btn-secondary"
               >
                 Zero / Tare Empty Pan
@@ -314,10 +368,11 @@ export function SetupDiagnosticsView({
               </div>
               <button
                 type="button"
-                onClick={handleSubmitCalibration}
+                onClick={() => void handleSubmitCalibration()}
+                disabled={isCalibrating}
                 className="btn btn-md btn-primary"
               >
-                Save New Calibration Version
+                {isCalibrating ? 'Saving Calibration...' : 'Save New Calibration Version'}
               </button>
             </div>
 
@@ -372,7 +427,6 @@ export function SetupDiagnosticsView({
         </section>
       </div>
 
-      {/* Capstone Poster Attribution & Hardware Blueprint Card */}
       <section aria-label="Capstone project information" className="panel-card overflow-hidden">
         <div className="panel-ribbon px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
           <span>Capstone Station Overview · Sharkya STEM School · Group 22307</span>

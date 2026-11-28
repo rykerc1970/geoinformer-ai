@@ -40,6 +40,7 @@ interface LiveScanViewsProps {
   ) => void;
   onOpenSetup: () => void;
   onOpenHistory: () => void;
+  isLiveBackend?: boolean;
 }
 
 function decisionToneClass(status: ScanRecord['decision_status']): string {
@@ -73,6 +74,7 @@ export function LiveScanViews({
   onVerify,
   onOpenSetup,
   onOpenHistory,
+  isLiveBackend = false,
 }: LiveScanViewsProps) {
   const [confirmTareOpen, setConfirmTareOpen] = useState(false);
 
@@ -240,24 +242,26 @@ export function LiveScanViews({
             )}
 
             {/* Browser Preview Simulator (omitted on physical Pi runtime) */}
-            <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
-              <label htmlFor="pan-sim-select" className="text-[var(--text-muted)] whitespace-nowrap">
-                Preview pan sample
-              </label>
-              <select
-                id="pan-sim-select"
-                value={panPreset}
-                onChange={(e) =>
-                  onSelectPanPreset(e.target.value as 'pyrite' | 'magnetite' | 'empty' | 'overload')
-                }
-                className="input-control !h-8 text-xs"
-              >
-                <option value="pyrite">Pyrite on pan (142.35 g)</option>
-                <option value="magnetite">Magnetite on pan (218.60 g)</option>
-                <option value="empty">Empty pan (0.00 g)</option>
-                <option value="overload">Scale overload / drift</option>
-              </select>
-            </div>
+            {!isLiveBackend && (
+              <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
+                <label htmlFor="pan-sim-select" className="text-[var(--text-muted)] whitespace-nowrap">
+                  Preview pan sample
+                </label>
+                <select
+                  id="pan-sim-select"
+                  value={panPreset}
+                  onChange={(e) =>
+                    onSelectPanPreset(e.target.value as 'pyrite' | 'magnetite' | 'empty' | 'overload')
+                  }
+                  className="input-control !h-8 text-xs"
+                >
+                  <option value="pyrite">Pyrite on pan (142.35 g)</option>
+                  <option value="magnetite">Magnetite on pan (218.60 g)</option>
+                  <option value="empty">Empty pan (0.00 g)</option>
+                  <option value="overload">Scale overload / drift</option>
+                </select>
+              </div>
+            )}
           </div>
         </section>
 
@@ -365,16 +369,16 @@ export function LiveScanViews({
               <div>
                 <dt className="text-[var(--text-muted)]">Pipeline Latency</dt>
                 <dd className="font-mono tabular-nums font-semibold text-[var(--text-primary)] mt-0.5">
-                  {scan.timings.total_pipeline_ms.toFixed(1)} ms{' '}
+                  {(scan.timings.total_pipeline_ms ?? 0).toFixed(1)} ms{' '}
                   <span className="text-[var(--text-muted)] font-normal">
-                    ({scan.timings.inference_ms.toFixed(0)} ms AI)
+                    ({(scan.timings.inference_ms ?? 0).toFixed(0)} ms AI)
                   </span>
                 </dd>
               </div>
               <div>
                 <dt className="text-[var(--text-muted)]">Quality Gate</dt>
                 <dd className="font-mono tabular-nums text-[var(--text-secondary)] mt-0.5">
-                  Blur {scan.quality.blur_score.toFixed(0)} · {scan.quality.exposure_status}
+                  Blur {scan.quality.blur_score !== null && scan.quality.blur_score !== undefined ? scan.quality.blur_score.toFixed(0) : '—'} · {scan.quality.exposure_status ?? 'unknown'}
                 </dd>
               </div>
               <div>
@@ -454,6 +458,7 @@ export function LiveScanViews({
           viewMode={viewMode}
           onChangeViewMode={onChangeViewMode}
           heightClass="h-52 sm:h-56"
+          isLiveBackend={isLiveBackend}
         />
 
         <SpecimenProfile

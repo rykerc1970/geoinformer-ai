@@ -10,6 +10,7 @@ interface VisualComparatorProps {
   viewMode: 'compare' | 'live_feed';
   onChangeViewMode: (mode: 'compare' | 'live_feed') => void;
   heightClass?: string;
+  isLiveBackend?: boolean;
 }
 
 const LIVE_FEED_PREVIEW_BY_PAN: Record<'pyrite' | 'magnetite' | 'empty' | 'overload', { url: string | null; label: string }> = {
@@ -38,6 +39,7 @@ export function VisualComparator({
   viewMode,
   onChangeViewMode,
   heightClass = 'h-52 sm:h-56',
+  isLiveBackend = false,
 }: VisualComparatorProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -296,12 +298,12 @@ export function VisualComparator({
           <div className="p-4">
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="font-semibold text-[var(--text-primary)]">Live Rig Viewfinder</span>
-              <span className="font-mono text-[var(--text-muted)]">{liveStage.label}</span>
+              <span className="font-mono text-[var(--text-muted)]">{isLiveBackend ? 'OV5647 On-Demand · 1296×972 · Ready for Capture' : liveStage.label}</span>
             </div>
             <div
               className={`relative ${heightClass} w-full overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-2 flex items-center justify-center`}
             >
-              {liveStage.url ? (
+              {isLiveBackend ? (<p className="relative z-10 text-xs text-[var(--text-muted)] text-center max-w-sm px-3 py-1.5 rounded bg-[var(--bg-well)]/90">OV5647 captures a full-frame still when you press Capture Specimen. Center your rock inside the frame.</p>) : liveStage.url ? (
                 <img
                   src={liveStage.url}
                   alt="Live camera stage preview"

@@ -95,6 +95,7 @@ export interface ScanRecord {
   runner_up_class_id: string | null;
   runner_up_name: string | null;
   runner_up_score: number | null;
+  all_scores?: Record<string, number> | null;
   top_candidates?: Array<{ class_id: string; name: string; score: number }>;
   specimen?: Specimen | null;
   captured_image_url: string | null;
@@ -102,9 +103,9 @@ export interface ScanRecord {
   reference_image_url: string | null;
   media_status: string;
   quality: {
-    blur_score: number;
-    exposure_status: string;
-    framing_status: string;
+    blur_score: number | null;
+    exposure_status: string | null;
+    framing_status: string | null;
   };
   timings: {
     capture_ms: number;
@@ -127,6 +128,18 @@ export interface ScanRecord {
   mass: ScanMass;
 }
 
+export interface ScanListResponse {
+  items: ScanRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface SpecimenListResponse {
+  specimens: Specimen[];
+  count: number;
+}
+
 export interface ScaleCalibrationRecord {
   id: string;
   version: number;
@@ -143,6 +156,11 @@ export interface ScaleCalibrationRecord {
   repeatability_g: number | null;
 }
 
+export interface ScaleCalibrationPayload {
+  active: ScaleCalibrationRecord | null;
+  history: ScaleCalibrationRecord[];
+}
+
 export interface BenchmarkResult {
   runs: number;
   num_threads: number;
@@ -150,6 +168,12 @@ export interface BenchmarkResult {
   p50_ms: number;
   p95_ms: number;
   max_ms: number;
+}
+
+export interface BackupResult {
+  backup_file: string;
+  size_bytes: number;
+  path?: string;
 }
 
 export interface HealthPayload {
@@ -161,12 +185,24 @@ export interface HealthPayload {
     os: string;
     arch: string;
     python_version: string;
-    uptime_seconds: number;
-    cpu_temp_c: number;
-    throttled_raw: string;
-    process_rss_mb: number;
-    system_total_mb: number;
-    system_available_mb: number;
+    uptime_seconds: number | null;
+    cpu_temp_c: number | null;
+    throttled_raw?: string;
+    throttling?: {
+      raw: string;
+      undervoltage_now: boolean;
+      throttled_now: boolean;
+      undervoltage_occurred: boolean;
+      throttled_occurred: boolean;
+    };
+    memory?: {
+      process_rss_mb: number | null;
+      system_total_mb: number | null;
+      system_available_mb: number | null;
+    };
+    process_rss_mb: number | null;
+    system_total_mb: number | null;
+    system_available_mb: number | null;
   };
   camera: {
     detected: boolean;

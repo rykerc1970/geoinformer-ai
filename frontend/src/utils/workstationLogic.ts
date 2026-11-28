@@ -1,4 +1,4 @@
-import type { DecisionStatus, ScaleStatus, ScanRecord, Specimen } from '../types';
+import type { DecisionStatus, HealthPayload, ScaleStatus, ScanRecord, Specimen } from '../types';
 
 export interface TareEvaluationResult {
   allowed: boolean;
@@ -322,10 +322,70 @@ export function buildRetrainManifestCsv(scans: ScanRecord[]): string {
       s.decision_status,
       s.user_verification.status,
       s.mass.value_g !== null ? s.mass.value_g.toFixed(2) : '',
-      s.quality.blur_score.toFixed(1),
+      s.quality.blur_score !== null && s.quality.blur_score !== undefined ? s.quality.blur_score.toFixed(1) : '',
       s.user_verification.notes ?? '',
     ];
   });
 
   return [headers.join(','), ...rows.map((r) => r.map(csvEscape).join(','))].join('\n');
+}
+
+export function normalizeScanRecord(
+  raw: ScanRecord,
+  specimensById: Record<string, Specimen>
+): ScanRecord {
+  const topCandidates =
+    raw.top_candidates && raw.top_candidates.length > 0
+      ? raw.top_candidates
+      : raw.all_scores && typeof raw.all_scores === 'object'
+        ? Object.entries(raw.all_scores)
+            .filter(([, score]) => typeof score === 'number' && Number.isFinite(score))
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 3)
+            .map(([class_id, score]) => ({
+              class_id,
+              name: specimensById[class_id]?.name ?? class_id,
+              score,
+            }))
+        : [];
+
+  const matchedSpecimen =
+    raw.specimen ??
+    (raw.predicted_class_id &&
+    (raw.decision_status === 'accepted_prediction' || raw.decision_status === 'verification_required')
+      ? specimensById[raw.predicted_class_id] ?? null
+      : null);
+
+  return {
+    ...raw,
+    top_candidates: topCandidates,
+    specimen: matchedSpecimen,
+    quality: {
+      blur_score: raw.quality?.blur_score ?? null,
+      exposure_status: raw.quality?.exposure_status ?? 'unknown',
+      framing_status: raw.quality?.framing_status ?? 'unknown',
+    },
+    timings: {
+      capture_ms: raw.timings?.capture_ms ?? 0,
+      quality_check_ms: raw.timings?.quality_check_ms ?? 0,
+      preprocess_ms: raw.timings?.preprocess_ms ?? 0,
+      inference_ms: raw.timings?.inference_ms ?? 0,
+      lookup_ms: raw.timings?.lookup_ms ?? 0,
+      persistence_ms: raw.timings?.persistence_ms ?? 0,
+      total_pipeline_ms: raw.timings?.total_pipeline_ms ?? 0,
+    },
+  };
+}
+
+export function normalizeHealthPayload(raw: HealthPayload): HealthPayload {
+  return {
+    ...raw,
+    host: {
+      ...raw.host,
+      throttled_raw: raw.host?.throttled_raw ?? raw.host?.throttling?.raw ?? 'unknown',
+      process_rss_mb: raw.host?.process_rss_mb ?? raw.host?.memory?.process_rss_mb ?? null,
+      system_total_mb: raw.host?.system_total_mb ?? raw.host?.memory?.system_total_mb ?? null,
+      system_available_mb: raw.host?.system_available_mb ?? raw.host?.memory?.system_available_mb ?? null,
+    },
+  };
 }

@@ -1,149 +1,174 @@
 import type {
+  BackupResult,
   BenchmarkResult,
   HealthPayload,
+  ScaleCalibrationPayload,
   ScaleCalibrationRecord,
   ScaleStatus,
   ScanListResponse,
   ScanRecord,
-  Specimen,
+  SpecimenListResponse,
   VerificationStatus,
 } from './types';
 
 export class ApiError extends Error {
   status: number;
   code?: string;
+  detail: string;
 
-  constructor(status: number, message: string, code?: string) {
-    super(message);
+  constructor(status: number, detail: string, code?: string) {
+    super(detail);
+    this.name = 'ApiError';
     this.status = status;
+    this.detail = detail;
     this.code = code;
   }
 }
 
-export function newIdempotencyKey(): string {
+export function makeIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `geo-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `geopi-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
-    let code: string | undefined;
+  const text = await res.text();
+  let parsed: unknown = null;
+  if (text) {
     try {
-      const body = await res.json();
-      msg = body.detail || body.message || msg;
-      code = body.code;
+      parsed = JSON.parse(text);
     } catch {
-      // ignore non-json error bodies
+      if (res.ok) {
+        throw new ApiError(res.status, 'Expected JSON response from API server.');
+      }
+      parsed = { detail: text };
     }
-    throw new ApiError(res.status, msg, code);
   }
-  return res.json() as Promise<T>;
+  if (!res.ok) {
+    const obj = (parsed && typeof parsed === 'object' ? parsed : {}) as Record<string, unknown>;
+    const detail =
+      typeof obj.detail === 'string'
+        ? obj.detail
+        : typeof obj.message === 'string'
+          ? obj.message
+          : `Request failed with HTTP ${res.status}`;
+    const code = typeof obj.code === 'string' ? obj.code : undefined;
+    throw new ApiError(res.status, detail, code);
+  }
+  return parsed as T;
 }
 
 export const api = {
-  getHealth: () => requestJson<HealthPayload>('/api/health'),
-  listSpecimens: () => requestJson<{ specimens: Specimen[]; count: number }>('/api/specimens'),
-  getSpecimen: (id: string) => requestJson<Specimen>(`/api/specimens/${encodeURIComponent(id)}`),
-
-  listScans: (params: {
+  async getHealth(timeoutMs = 2500): Promise<HealthPayload> {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await requestJson<HealthPayload>('/api/health', { signal: controller.signal });
+    } finally {
+      window.clearTimeout(timer);
+    }
+  },
+  async listSpecimens(): Promise<SpecimenListResponse> {
+    return requestJson<SpecimenListResponse>('/api/specimens');
+  },
+  async getScaleStatus(): Promise<ScaleStatus> {
+    return requestJson<ScaleStatus>('/api/scale/status');
+  },
+  async tareScale(confirm: boolean, allowPanShift = false): Promise<ScaleStatus> {
+    return requestJson<ScaleStatus>('/api/scale/tare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm, allow_pan_shift: allowPanShift }),
+    });
+  },
+  async getScaleCalibration(): Promise<ScaleCalibrationPayload> {
+    return requestJson<ScaleCalibrationPayload>('/api/scale/calibration');
+  },
+  async calibrateScale(
+    knownMassG: number,
+    confirm: boolean,
+    operatorNote = ''
+  ): Promise<{ active: ScaleCalibrationRecord; event_id: number }> {
+    return requestJson<{ active: ScaleCalibrationRecord; event_id: number }>('/api/scale/calibration', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ known_mass_g: knownMassG, confirm, operator_note: operatorNote }),
+    });
+  },
+  async listScans(params: {
+    limit?: number;
+    offset?: number;
     search?: string;
     category?: string;
     status?: string;
     source?: string;
     verification_state?: string;
-    sort_by?: string;
-    sort_dir?: 'asc' | 'desc';
-    limit?: number;
-    offset?: number;
-  }) => {
+  } = {}): Promise<ScanListResponse> {
     const qs = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => {
-      if (v !== undefined && v !== null && v !== '') {
-        qs.set(k, String(v));
-      }
-    });
-    return requestJson<ScanListResponse>(`/api/scans?${qs.toString()}`);
+    if (params.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params.offset !== undefined) qs.set('offset', String(params.offset));
+    if (params.search) qs.set('search', params.search);
+    if (params.category) qs.set('category', params.category);
+    if (params.status) qs.set('status', params.status);
+    if (params.source) qs.set('source', params.source);
+    if (params.verification_state) qs.set('verification_state', params.verification_state);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return requestJson<ScanListResponse>(`/api/scans${suffix}`);
   },
-
-  getScan: (id: string) => requestJson<ScanRecord>(`/api/scans/${encodeURIComponent(id)}`),
-
-  captureScan: (idempotencyKey: string) =>
-    requestJson<ScanRecord>('/api/scans/capture', {
+  async getScan(scanId: string): Promise<ScanRecord> {
+    return requestJson<ScanRecord>(`/api/scans/${encodeURIComponent(scanId)}`);
+  },
+  async captureScan(idempotencyKey = makeIdempotencyKey()): Promise<ScanRecord> {
+    return requestJson<ScanRecord>('/api/scans/capture', {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
-    }),
-
-  uploadTestImage: (file: File, idempotencyKey: string) => {
-    const fd = new FormData();
-    fd.append('file', file);
+    });
+  },
+  async uploadTestImage(file: File, idempotencyKey = makeIdempotencyKey()): Promise<ScanRecord> {
+    const form = new FormData();
+    form.append('file', file);
     return requestJson<ScanRecord>('/api/scans/test-image', {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
-      body: fd,
+      body: form,
     });
   },
-
-  verifyScan: (
+  async verifyScan(
     scanId: string,
-    payload: {
-      user_verification_status: VerificationStatus;
-      corrected_specimen_id?: string | null;
-      notes?: string | null;
-    }
-  ) =>
-    requestJson<ScanRecord>(`/api/scans/${encodeURIComponent(scanId)}/verification`, {
+    status: VerificationStatus,
+    correctedId: string | null,
+    notes: string | null
+  ): Promise<ScanRecord> {
+    return requestJson<ScanRecord>(`/api/scans/${encodeURIComponent(scanId)}/verification`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }),
-
-  deleteScan: (scanId: string) =>
-    requestJson<{ deleted: boolean; scan_id: string }>(`/api/scans/${encodeURIComponent(scanId)}`, {
+      body: JSON.stringify({
+        user_verification_status: status,
+        corrected_specimen_id: correctedId,
+        notes,
+      }),
+    });
+  },
+  async deleteScan(scanId: string): Promise<{ deleted: boolean; scan_id: string }> {
+    return requestJson<{ deleted: boolean; scan_id: string }>(`/api/scans/${encodeURIComponent(scanId)}`, {
       method: 'DELETE',
-    }),
-
-  clearHistory: (confirm: string) =>
-    requestJson<{ cleared: boolean; deleted_count: number }>('/api/scans', {
+    });
+  },
+  async clearHistory(confirm: string): Promise<{ cleared: boolean; deleted_count: number }> {
+    return requestJson<{ cleared: boolean; deleted_count: number }>('/api/scans', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ confirm }),
-    }),
-
-  getScaleStatus: () => requestJson<ScaleStatus>('/api/scale/status'),
-
-  tareScale: (confirm: boolean, allowPanShift = false) =>
-    requestJson<ScaleStatus>('/api/scale/tare', {
+    });
+  },
+  async runBenchmark(runs = 20): Promise<BenchmarkResult> {
+    return requestJson<BenchmarkResult>(`/api/admin/benchmark?runs=${encodeURIComponent(String(runs))}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm, allow_pan_shift: allowPanShift }),
-    }),
-
-  getScaleCalibration: () =>
-    requestJson<{ active: ScaleCalibrationRecord | null; history: ScaleCalibrationRecord[] }>('/api/scale/calibration'),
-
-  calibrateScale: (payload: {
-    known_mass_g: number;
-    confirm: boolean;
-    operator_note?: string;
-    zero_offset_counts_override?: number | null;
-  }) =>
-    requestJson<{ active: ScaleCalibrationRecord; event_id: number }>('/api/scale/calibration', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }),
-
-  createBackup: () =>
-    requestJson<{ backup_file: string; size_bytes: number; path: string }>('/api/admin/backup', {
-      method: 'POST',
-    }),
-
-  runBenchmark: (runs = 20) =>
-    requestJson<BenchmarkResult>(`/api/admin/benchmark?runs=${runs}`, {
-      method: 'POST',
-    }),
+    });
+  },
+  async createBackup(): Promise<BackupResult> {
+    return requestJson<BackupResult>('/api/admin/backup', { method: 'POST' });
+  },
 };
