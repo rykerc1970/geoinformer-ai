@@ -1,0 +1,20 @@
+{
+  "model_version": "v1.0.0-mv2-1.4-distilled",
+  "architecture": "MobileNetV2_alpha1.4",
+  "litert_runtime_mode": "litert_default",
+  "input_size": [
+    224,
+    224,
+    3
+  ],
+  "num_classes": 16,
+  "quantization": "full_integer_int8",
+  "tflite_sha256": "f8aefb3968b5c90fded714df77df4752faea98d899cd1ce7126c73ed11d49881",
+  "class_map_sha256": "46a65e80c32153b8c4ff5a75ef797e62e708e3e414dff3e3a2b7d5fb5af03dd1",
+  "preprocessing_version": "pp-v1.0.0",
+  "calibration_version": "cal-v1.0.0",
+  "export_date_utc": "2026-11-27T23:43:32.392229+00:00",
+  "expected_runtime": "ai-edge-litert>=2.4.0 (Interpreter API)",
+  "test_int8_top1": 0.6476793248945147,
+  "test_int8_macro_f1": 0.6213290331942651
+}

@@ -1,0 +1,17 @@
+{
+  "preprocessing_version": "pp-v1.0.0",
+  "input_size": 224,
+  "channels": 3,
+  "color_order": "RGB",
+  "resize_mode": "center_square_crop_bilinear",
+  "float_scale": 0.00784313725490196,
+  "float_offset": -1.0,
+  "quantization": {
+    "input_dtype": "int8",
+    "input_scale": 0.007843137718737125,
+    "input_zero_point": -1,
+    "output_dtype": "int8",
+    "output_scale": 0.00390625,
+    "output_zero_point": -128
+  }
+}

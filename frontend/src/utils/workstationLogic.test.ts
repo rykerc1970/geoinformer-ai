@@ -1,0 +1,241 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildRetrainManifestCsv,
+  buildScanImageFilename,
+  buildScansCsv,
+  evaluateScaleTare,
+  filterAndSortScans,
+  formatMassReadout,
+  isRetrainCandidate,
+  resolveActiveScan,
+  resolveDisplayedSpecimen,
+  resolveRetrainTargetClass,
+  selectRetrainCandidates,
+  selectScansForExport,
+  shouldShowReferenceImage,
+} from './workstationLogic';
+import type { ScanRecord, Specimen } from '../types';
+
+const makeScan = (overrides: Partial<ScanRecord> = {}): ScanRecord => ({
+  scan_id: 'scan-1',
+  idempotency_key: 'k-1',
+  created_at: '2026-11-28T05:00:00Z',
+  source: 'pi-camera',
+  decision_status: 'accepted_prediction',
+  rejection_reason: null,
+  predicted_class_id: 'pyrite',
+  predicted_name: 'Pyrite',
+  top1_score: 0.918,
+  runner_up_class_id: 'galena',
+  runner_up_name: 'Galena',
+  runner_up_score: 0.0469,
+  captured_image_url: '/assets/specimens/pyrite.jpg',
+  thumbnail_url: '/assets/specimens/pyrite.jpg',
+  reference_image_url: '/assets/specimens/pyrite.jpg',
+  media_status: 'ok',
+  quality: { blur_score: 1989.3, exposure_status: 'ok', framing_status: 'ok' },
+  timings: {
+    capture_ms: 140,
+    quality_check_ms: 62,
+    preprocess_ms: 50,
+    inference_ms: 100,
+    lookup_ms: 1,
+    persistence_ms: 18,
+    total_pipeline_ms: 371,
+  },
+  model_version: 'v1.0.0-mv2-1.4-distilled',
+  preprocessing_version: 'pp-v1.0.0',
+  calibration_version: 'cal-v1.0.0',
+  user_verification: {
+    status: 'unverified',
+    corrected_specimen_id: null,
+    verified_at: null,
+    notes: null,
+  },
+  mass: {
+    value_g: 142.35,
+    status: 'stable',
+    source: 'hx711',
+    measured_at: '2026-11-28T05:00:00Z',
+    snapshot_age_ms: 12.4,
+    raw_mean: 798350,
+    raw_stddev: 32,
+    sample_count: 10,
+    stability_metric: 0.04,
+    tare_offset_counts: 653548.9,
+    calibration_id: 'cal-1',
+    calibration_version: 1,
+    unit: 'g',
+  },
+  ...overrides,
+});
+
+test('evaluateScaleTare enforces empty stable pan unless allowPanShift is true', () => {
+  const loaded = {
+    connected: true,
+    stability_status: 'stable' as const,
+    overload_status: 'ok' as const,
+    reading_g: 142.35,
+  };
+  assert.equal(evaluateScaleTare(loaded, true, false).allowed, false);
+  assert.equal(evaluateScaleTare(loaded, true, true).allowed, true);
+  assert.equal(
+    evaluateScaleTare({ ...loaded, reading_g: 0.12 }, true, false).allowed,
+    true
+  );
+  assert.equal(
+    evaluateScaleTare({ ...loaded, stability_status: 'unstable', reading_g: 0.12 }, true, false).allowed,
+    false
+  );
+});
+
+test('shouldShowReferenceImage hides reference for unknown or rejected scans', () => {
+  assert.equal(shouldShowReferenceImage('accepted_prediction'), true);
+  assert.equal(shouldShowReferenceImage('verification_required'), true);
+  assert.equal(shouldShowReferenceImage('unknown_specimen'), false);
+  assert.equal(shouldShowReferenceImage('rejected_blur'), false);
+  assert.equal(shouldShowReferenceImage('rejected_exposure'), false);
+});
+
+test('formatMassReadout never converts null/invalid mass to zero', () => {
+  assert.equal(formatMassReadout(null, 'not_applicable').primary, 'Not applicable');
+  assert.equal(formatMassReadout(null, 'overload').primary, 'Mass unavailable');
+  assert.equal(formatMassReadout(0, 'stable').primary, '0.00 g');
+});
+
+test('buildScansCsv preserves empty sample_mass_g when null and references bundled image', () => {
+  const uploadScan = makeScan({
+    scan_id: 'scan-upload',
+    source: 'browser-upload',
+    mass: {
+      value_g: null,
+      status: 'not_applicable',
+      source: 'not_applicable',
+      measured_at: null,
+      snapshot_age_ms: null,
+      raw_mean: null,
+      raw_stddev: null,
+      sample_count: null,
+      stability_metric: null,
+      tare_offset_counts: null,
+      calibration_id: null,
+      calibration_version: null,
+      unit: 'g',
+    },
+  });
+  const csv = buildScansCsv([uploadScan]);
+  const lines = csv.split('\n');
+  assert.equal(lines.length, 2);
+  assert.ok(lines[1].includes(',,not_applicable,not_applicable,'));
+  assert.ok(lines[1].endsWith('images/scan-upload_pyrite.jpg'));
+});
+
+test('filterAndSortScans filters by search/status and keeps null masses last', () => {
+  const s1 = makeScan({ scan_id: 's1', created_at: '2026-11-28T05:00:00Z' });
+  const s2 = makeScan({
+    scan_id: 's2',
+    created_at: '2026-11-28T05:02:00Z',
+    predicted_class_id: 'magnetite',
+    predicted_name: 'Magnetite',
+    decision_status: 'unknown_specimen',
+    mass: { ...s1.mass, value_g: null, status: 'not_applicable', source: 'not_applicable' },
+  });
+  const specs = {
+    pyrite: { id: 'pyrite', category: 'mineral_ore' } as Specimen,
+    magnetite: { id: 'magnetite', category: 'mineral_ore' } as Specimen,
+  };
+  const searched = filterAndSortScans([s1, s2], specs, { search: 'magnetite' });
+  assert.equal(searched.length, 1);
+  assert.equal(searched[0].scan_id, 's2');
+
+  const sortedByMass = filterAndSortScans([s2, s1], specs, { sortBy: 'sample_mass_g', sortDir: 'asc' });
+  assert.equal(sortedByMass[0].scan_id, 's1');
+  assert.equal(sortedByMass[1].scan_id, 's2');
+});
+
+test('resolveDisplayedSpecimen withholds unknown scans until operator corrects class', () => {
+  const specs = {
+    pyrite: { id: 'pyrite', name: 'Pyrite', reference_image_url: '/ref/pyrite.jpg' } as Specimen,
+    magnetite: { id: 'magnetite', name: 'Magnetite', reference_image_url: '/ref/magnetite.jpg' } as Specimen,
+  };
+  const unknown = makeScan({
+    decision_status: 'unknown_specimen',
+    predicted_class_id: 'magnetite',
+    reference_image_url: null,
+  });
+  assert.equal(resolveDisplayedSpecimen(unknown, specs).source, 'withheld');
+  assert.equal(resolveDisplayedSpecimen(unknown, specs).specimen, null);
+
+  const corrected = {
+    ...unknown,
+    user_verification: {
+      status: 'corrected' as const,
+      corrected_specimen_id: 'magnetite',
+      verified_at: '2026-11-28T05:01:00Z',
+      notes: 'Strong magnet pull',
+    },
+  };
+  const res = resolveDisplayedSpecimen(corrected, specs);
+  assert.equal(res.source, 'operator_correction');
+  assert.equal(res.specimen?.id, 'magnetite');
+  assert.equal(res.referenceUrl, '/ref/magnetite.jpg');
+});
+
+test('retrain candidate selection and manifest classify corrected, rejected, and unknown scans', () => {
+  const confirmed = makeScan({
+    scan_id: 'ok-1',
+    user_verification: { status: 'confirmed', corrected_specimen_id: null, verified_at: '2026-11-28T05:00:00Z', notes: null },
+  });
+  const emptyGate = makeScan({
+    scan_id: 'gate-1',
+    decision_status: 'rejected_framing',
+    captured_image_url: null,
+    thumbnail_url: null,
+  });
+  const corrected = makeScan({
+    scan_id: 'fix-1',
+    predicted_class_id: 'basalt',
+    decision_status: 'verification_required',
+    user_verification: { status: 'corrected', corrected_specimen_id: 'magnetite', verified_at: '2026-11-28T05:01:00Z', notes: 'Magnetic' },
+  });
+  const rejected = makeScan({
+    scan_id: 'rej-1',
+    predicted_class_id: 'quartz',
+    user_verification: { status: 'rejected', corrected_specimen_id: null, verified_at: '2026-11-28T05:02:00Z', notes: 'Fluorite' },
+  });
+  const unknown = makeScan({
+    scan_id: 'unk-1',
+    decision_status: 'unknown_specimen',
+    predicted_class_id: 'galena',
+  });
+
+  assert.equal(isRetrainCandidate(confirmed), false);
+  assert.equal(isRetrainCandidate(emptyGate), false);
+  assert.equal(isRetrainCandidate(corrected), true);
+  assert.equal(isRetrainCandidate(rejected), true);
+  assert.equal(isRetrainCandidate(unknown), true);
+
+  assert.equal(resolveRetrainTargetClass(corrected), 'magnetite');
+  assert.equal(resolveRetrainTargetClass(rejected), null);
+  assert.equal(buildScanImageFilename(corrected), 'fix-1_magnetite.jpg');
+
+  const retrainSet = selectRetrainCandidates([confirmed, emptyGate, corrected, rejected, unknown]);
+  assert.deepEqual(retrainSet.map((s) => s.scan_id), ['fix-1', 'rej-1', 'unk-1']);
+
+  const manifest = buildRetrainManifestCsv(retrainSet);
+  assert.ok(manifest.includes('fix-1,corrected_labeled,magnetite,dataset/magnetite/fix-1_magnetite.jpg'));
+  assert.ok(manifest.includes('rej-1,rejected_needs_review,,needs_labeling/rej-1_quartz.jpg'));
+  assert.ok(manifest.includes('unk-1,unknown_needs_review,,needs_labeling/unk-1_galena.jpg'));
+
+  const selectedOnly = selectScansForExport([confirmed, corrected], new Set(['fix-1']));
+  assert.deepEqual(selectedOnly.map((s) => s.scan_id), ['fix-1']);
+});
+
+test('resolveActiveScan returns null when cleared even if history has scans', () => {
+  const s1 = makeScan({ scan_id: 'scan-a' });
+  const s2 = makeScan({ scan_id: 'scan-b' });
+  assert.equal(resolveActiveScan([s1, s2], null), null);
+  assert.equal(resolveActiveScan([s1, s2], 'scan-b')?.scan_id, 'scan-b');
+  assert.equal(resolveActiveScan([s1, s2], 'deleted-id'), null);
+});

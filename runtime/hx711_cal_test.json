@@ -1,0 +1,10 @@
+{
+  "dt_bcm": 22,
+  "sck_bcm": 23,
+  "zero_offset_counts": 653548.9,
+  "known_mass_g": 350.0,
+  "loaded_mean_counts": 1010029,
+  "counts_per_gram": 1017.2287619047619,
+  "zero_stddev_g": 0.09253331414561262,
+  "calibrated_at": "2026-11-27T21:50:15"
+}

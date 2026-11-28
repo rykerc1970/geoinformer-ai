@@ -1,0 +1,331 @@
+import type { DecisionStatus, ScaleStatus, ScanRecord, Specimen } from '../types';
+
+export interface TareEvaluationResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+export function evaluateScaleTare(
+  scale: Pick<ScaleStatus, 'connected' | 'stability_status' | 'overload_status' | 'reading_g'>,
+  confirm: boolean,
+  allowPanShift = false
+): TareEvaluationResult {
+  if (!confirm) {
+    return { allowed: false, reason: 'Operator confirmation is required before taring.' };
+  }
+  if (!scale.connected || scale.stability_status === 'disconnected') {
+    return { allowed: false, reason: 'Scale sensor is disconnected.' };
+  }
+  if (scale.overload_status === 'overload') {
+    return { allowed: false, reason: 'Scale is overloaded or reading is out of valid range.' };
+  }
+  if (scale.stability_status !== 'stable') {
+    return { allowed: false, reason: 'Scale reading is unstable. Wait for a stable empty pan.' };
+  }
+  if (!allowPanShift && scale.reading_g !== null && Math.abs(scale.reading_g) > 5.0) {
+    return {
+      allowed: false,
+      reason: `Remove the ${scale.reading_g.toFixed(2)} g load from the pan before taring (threshold 5.0 g).`,
+    };
+  }
+  return { allowed: true };
+}
+
+export function shouldShowReferenceImage(status: DecisionStatus): boolean {
+  return status === 'accepted_prediction' || status === 'verification_required';
+}
+
+export interface DisplayedSpecimenResolution {
+  specimen: Specimen | null;
+  referenceUrl: string | null;
+  source: 'operator_correction' | 'model_prediction' | 'withheld';
+}
+
+export function resolveDisplayedSpecimen(
+  scan: ScanRecord | null,
+  specimensById: Record<string, Specimen>
+): DisplayedSpecimenResolution {
+  if (!scan) {
+    return { specimen: null, referenceUrl: null, source: 'withheld' };
+  }
+  if (
+    scan.user_verification.status === 'corrected' &&
+    scan.user_verification.corrected_specimen_id
+  ) {
+    const corrected = specimensById[scan.user_verification.corrected_specimen_id] ?? null;
+    if (corrected) {
+      return {
+        specimen: corrected,
+        referenceUrl: corrected.reference_image_url,
+        source: 'operator_correction',
+      };
+    }
+  }
+  if (shouldShowReferenceImage(scan.decision_status) && scan.predicted_class_id) {
+    const predicted = specimensById[scan.predicted_class_id] ?? scan.specimen ?? null;
+    if (predicted) {
+      return {
+        specimen: predicted,
+        referenceUrl: scan.reference_image_url ?? predicted.reference_image_url,
+        source: 'model_prediction',
+      };
+    }
+  }
+  return { specimen: null, referenceUrl: null, source: 'withheld' };
+}
+
+export function resolveActiveScan<T extends { scan_id: string }>(
+  scans: T[],
+  activeScanId: string | null
+): T | null {
+  if (!activeScanId) return null;
+  return scans.find((s) => s.scan_id === activeScanId) ?? null;
+}
+
+export function decisionLabel(status: DecisionStatus): string {
+  switch (status) {
+    case 'accepted_prediction':
+      return 'Accepted Prediction';
+    case 'verification_required':
+      return 'Verification Required';
+    case 'unknown_specimen':
+      return 'Unknown Specimen';
+    case 'rejected_blur':
+      return 'Rejected: Blur';
+    case 'rejected_exposure':
+      return 'Rejected: Exposure';
+    case 'rejected_framing':
+      return 'Rejected: Framing';
+    case 'capture_error':
+      return 'Capture Error';
+  }
+}
+
+export function formatMassReadout(
+  valueG: number | null,
+  status: string | null | undefined
+): { primary: string; detail: string; available: boolean } {
+  if (status === 'not_applicable') {
+    return {
+      primary: 'Not applicable',
+      detail: 'Browser upload — no scale measurement',
+      available: false,
+    };
+  }
+  if (valueG === null || valueG === undefined || status !== 'stable') {
+    return {
+      primary: 'Mass unavailable',
+      detail: status ? `Sensor state: ${status.replace(/_/g, ' ')}` : 'Sensor not ready',
+      available: false,
+    };
+  }
+  return {
+    primary: `${valueG.toFixed(2)} g`,
+    detail: 'Stable HX711 snapshot',
+    available: true,
+  };
+}
+
+export interface ScanQueryOptions {
+  search?: string;
+  category?: string;
+  status?: string;
+  source?: string;
+  verificationState?: string;
+  sortBy?: 'created_at' | 'top1_score' | 'total_pipeline_ms' | 'sample_mass_g';
+  sortDir?: 'asc' | 'desc';
+}
+
+export function filterAndSortScans(
+  scans: ScanRecord[],
+  specimensById: Record<string, Specimen>,
+  opts: ScanQueryOptions
+): ScanRecord[] {
+  const q = (opts.search || '').trim().toLowerCase();
+  const filtered = scans.filter((scan) => {
+    if (q) {
+      const hay = [
+        scan.predicted_name,
+        scan.predicted_class_id,
+        scan.user_verification.notes,
+        scan.scan_id,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (opts.category && opts.category !== 'all') {
+      const sp = scan.predicted_class_id ? specimensById[scan.predicted_class_id] : undefined;
+      if (!sp || sp.category !== opts.category) return false;
+    }
+    if (opts.status && opts.status !== 'all' && scan.decision_status !== opts.status) {
+      return false;
+    }
+    if (opts.source && opts.source !== 'all' && scan.source !== opts.source) {
+      return false;
+    }
+    if (opts.verificationState && opts.verificationState !== 'all') {
+      if (opts.verificationState === 'retrain_candidates') {
+        if (!isRetrainCandidate(scan)) return false;
+      } else if (scan.user_verification.status !== opts.verificationState) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const sortBy = opts.sortBy || 'created_at';
+  const dir = opts.sortDir === 'asc' ? 1 : -1;
+
+  return [...filtered].sort((a, b) => {
+    if (sortBy === 'created_at') {
+      return a.created_at.localeCompare(b.created_at) * dir;
+    }
+    if (sortBy === 'top1_score') {
+      return ((a.top1_score ?? -1) - (b.top1_score ?? -1)) * dir;
+    }
+    if (sortBy === 'total_pipeline_ms') {
+      return (a.timings.total_pipeline_ms - b.timings.total_pipeline_ms) * dir;
+    }
+    // sample_mass_g: nulls always sort last regardless of direction
+    const am = a.mass.value_g;
+    const bm = b.mass.value_g;
+    if (am === null && bm === null) return 0;
+    if (am === null) return 1;
+    if (bm === null) return -1;
+    return (am - bm) * dir;
+  });
+}
+
+export function isRetrainCandidate(scan: ScanRecord): boolean {
+  if (scan.user_verification.status === 'corrected' || scan.user_verification.status === 'rejected') {
+    return true;
+  }
+  return scan.decision_status === 'unknown_specimen';
+}
+
+export function resolveRetrainTargetClass(scan: ScanRecord): string | null {
+  if (scan.user_verification.status === 'corrected' && scan.user_verification.corrected_specimen_id) {
+    return scan.user_verification.corrected_specimen_id;
+  }
+  return null;
+}
+
+export function sanitizeFilenamePart(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'sample';
+}
+
+export function buildScanImageFilename(scan: ScanRecord): string {
+  const label =
+    resolveRetrainTargetClass(scan) ??
+    scan.predicted_class_id ??
+    (scan.decision_status === 'unknown_specimen' ? 'unknown' : 'unclassified');
+  return `${sanitizeFilenamePart(scan.scan_id)}_${sanitizeFilenamePart(label)}.jpg`;
+}
+
+export function selectScansForExport(filtered: ScanRecord[], selectedIds: Set<string>): ScanRecord[] {
+  if (selectedIds.size === 0) return filtered;
+  return filtered.filter((s) => selectedIds.has(s.scan_id));
+}
+
+export function selectRetrainCandidates(scans: ScanRecord[]): ScanRecord[] {
+  return scans.filter((s) => isRetrainCandidate(s) && Boolean(s.captured_image_url));
+}
+
+function csvEscape(v: string | number | null | undefined): string {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+export function buildScansCsv(scans: ScanRecord[]): string {
+  const headers = [
+    'scan_id',
+    'created_at',
+    'source',
+    'decision_status',
+    'predicted_class_id',
+    'predicted_name',
+    'top1_score',
+    'sample_mass_g',
+    'mass_status',
+    'mass_source',
+    'mass_measured_at',
+    'mass_snapshot_age_ms',
+    'mass_calibration_id',
+    'user_verification_status',
+    'corrected_specimen_id',
+    'notes',
+    'total_pipeline_ms',
+    'image_file',
+  ];
+
+  const rows = scans.map((s) => [
+    s.scan_id,
+    s.created_at,
+    s.source,
+    s.decision_status,
+    s.predicted_class_id ?? '',
+    s.predicted_name ?? '',
+    s.top1_score !== null ? s.top1_score.toFixed(4) : '',
+    s.mass.value_g !== null ? s.mass.value_g.toFixed(2) : '',
+    s.mass.status ?? '',
+    s.mass.source ?? '',
+    s.mass.measured_at ?? '',
+    s.mass.snapshot_age_ms !== null ? s.mass.snapshot_age_ms.toFixed(1) : '',
+    s.mass.calibration_id ?? '',
+    s.user_verification.status,
+    s.user_verification.corrected_specimen_id ?? '',
+    s.user_verification.notes ?? '',
+    s.timings.total_pipeline_ms.toFixed(1),
+    s.captured_image_url ? `images/${buildScanImageFilename(s)}` : '',
+  ]);
+
+  return [headers.join(','), ...rows.map((r) => r.map(csvEscape).join(','))].join('\n');
+}
+
+export function buildRetrainManifestCsv(scans: ScanRecord[]): string {
+  const headers = [
+    'scan_id',
+    'bucket',
+    'target_class_id',
+    'dataset_image_path',
+    'predicted_class_id',
+    'top1_score',
+    'decision_status',
+    'verification_status',
+    'sample_mass_g',
+    'blur_score',
+    'notes',
+  ];
+
+  const rows = scans.map((s) => {
+    const target = resolveRetrainTargetClass(s);
+    const filename = buildScanImageFilename(s);
+    const bucket = target
+      ? 'corrected_labeled'
+      : s.user_verification.status === 'rejected'
+        ? 'rejected_needs_review'
+        : 'unknown_needs_review';
+    const relPath = target ? `dataset/${target}/${filename}` : `needs_labeling/${filename}`;
+    return [
+      s.scan_id,
+      bucket,
+      target ?? '',
+      s.captured_image_url ? relPath : '',
+      s.predicted_class_id ?? '',
+      s.top1_score !== null ? s.top1_score.toFixed(4) : '',
+      s.decision_status,
+      s.user_verification.status,
+      s.mass.value_g !== null ? s.mass.value_g.toFixed(2) : '',
+      s.quality.blur_score.toFixed(1),
+      s.user_verification.notes ?? '',
+    ];
+  });
+
+  return [headers.join(','), ...rows.map((r) => r.map(csvEscape).join(','))].join('\n');
+}

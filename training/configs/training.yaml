@@ -1,0 +1,32 @@
+project_name: "GeoInformer AI"
+model_version: "v1.0.0-mv3small"
+preprocessing_version: "pp-v1.0.0"
+
+paths:
+  manifest_csv: "dataset/manifest.csv"
+  class_map_json: "dataset/class_map.json"
+  artifacts_dir: "training/artifacts"
+  release_dir: "model_release"
+
+preprocessing:
+  input_size: 224
+  channels: 3
+  color_order: "RGB"
+  resize_mode: "center_square_crop_bilinear"
+  float_scale: 0.00784313725490196   # 1 / 127.5
+  float_offset: -1.0                 # maps [0, 255] -> [-1.0, +1.0]
+
+training:
+  seed: 42
+  batch_size: 32
+  dropout_rate: 0.30
+  label_smoothing: 0.05
+  weight_decay: 0.0001
+  class_weight_power: 0.5            # gentle sqrt balancing across 106..408 train samples
+  stage1_epochs: 10
+  stage1_lr: 0.001
+  stage2_epochs: 28
+  stage2_lr: 0.00015
+  stage2_unfreeze_from_fraction: 0.55
+  early_stopping_patience: 7
+  reduce_lr_patience: 3

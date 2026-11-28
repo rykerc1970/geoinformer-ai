@@ -1,0 +1,32 @@
+[
+  {
+    "threads": 1,
+    "load_ms": 48.55,
+    "p50_ms": 25.13,
+    "p95_ms": 25.32,
+    "max_ms": 25.54,
+    "peak_rss_mib": 45.56,
+    "temp": "temp=49.4'C",
+    "throttled": "throttled=0x50000"
+  },
+  {
+    "threads": 2,
+    "load_ms": 43.98,
+    "p50_ms": 28.69,
+    "p95_ms": 28.85,
+    "max_ms": 29.49,
+    "peak_rss_mib": 45.56,
+    "temp": "temp=50.5'C",
+    "throttled": "throttled=0x50005"
+  },
+  {
+    "threads": 4,
+    "load_ms": 82.08,
+    "p50_ms": 18.04,
+    "p95_ms": 18.5,
+    "max_ms": 25.44,
+    "peak_rss_mib": 46.04,
+    "temp": "temp=51.5'C",
+    "throttled": "throttled=0x50005"
+  }
+]

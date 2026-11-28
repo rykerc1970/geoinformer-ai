@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import io
+import threading
+import time
+from dataclasses import dataclass
+
+from PIL import Image
+
+try:
+    from picamera2 import Picamera2
+except ImportError:
+    Picamera2 = None
+
+
+class ScannerBusyError(RuntimeError):
+    """Raised when a capture/inference job is already active."""
+
+
+class CameraUnavailableError(RuntimeError):
+    """Raised when the Pi camera cannot be accessed."""
+
+
+@dataclass(frozen=True)
+class CameraStatus:
+    detected: bool
+    ready: bool
+    model: str
+    resolution: tuple[int, int]
+    error: str | None
+
+
+class CameraService:
+    """Single-owner Picamera2 service with serialized capture."""
+
+    def __init__(self, width: int = 1296, height: int = 972) -> None:
+        self.width = int(width)
+        self.height = int(height)
+        self._camera_lock = threading.Lock()
+        self._picam2 = None
+        self._ready = False
+        self._detected = False
+        self._model = "OV5647"
+        self._error: str | None = None
+
+    def start(self) -> None:
+        if Picamera2 is None:
+            self._detected = False
+            self._ready = False
+            self._error = "Picamera2 is not available on this host."
+            return
+        with self._camera_lock:
+            if self._ready and self._picam2 is not None:
+                return
+            try:
+                info = Picamera2.global_camera_info()
+                if not info:
+                    self._detected = False
+                    self._ready = False
+                    self._error = "No CSI camera detected by libcamera."
+                    return
+                self._model = str(info[0].get("Model", "ov5647")).upper()
+                cam = Picamera2()
+                config = cam.create_still_configuration(main={"size": (self.width, self.height)})
+                cam.configure(config)
+                cam.start()
+                time.sleep(0.4)
+                self._picam2 = cam
+                self._detected = True
+                self._ready = True
+                self._error = None
+            except Exception as exc:
+                self._ready = False
+                self._error = f"Camera initialization error: {exc}"
+
+    def stop(self) -> None:
+        with self._camera_lock:
+            if self._picam2 is not None:
+                try:
+                    self._picam2.stop()
+                    self._picam2.close()
+                except Exception:
+                    pass
+                finally:
+                    self._picam2 = None
+                    self._ready = False
+
+    def get_status(self) -> CameraStatus:
+        return CameraStatus(
+            detected=self._detected,
+            ready=self._ready,
+            model=self._model,
+            resolution=(self.width, self.height),
+            error=self._error,
+        )
+
+    def capture_jpeg(self) -> tuple[bytes, Image.Image, float]:
+        if not self._ready or self._picam2 is None:
+            raise CameraUnavailableError(self._error or "Camera is not initialized.")
+        t0 = time.perf_counter()
+        buf = io.BytesIO()
+        with self._camera_lock:
+            self._picam2.capture_file(buf, format="jpeg")
+        raw_bytes = buf.getvalue()
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            im.load()
+            rgb_img = im.convert("RGB")
+        capture_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return raw_bytes, rgb_img, capture_ms
