@@ -40,11 +40,18 @@ fi
 echo "=== 6. Running verification tests ==="
 PYTHONPATH="$REPO_DIR" pytest -q
 
-echo "=== 7. Installing & starting systemd service ==="
+echo "=== 7. Installing & starting systemd services ==="
 sudo cp "$REPO_DIR/deploy/geopi.service" /etc/systemd/system/geopi.service
+if [ -f "$REPO_DIR/deploy/geopi-sync.service" ]; then
+  sudo cp "$REPO_DIR/deploy/geopi-sync.service" /etc/systemd/system/geopi-sync.service
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable geopi.service
 sudo systemctl restart geopi.service
+if [ -f "/etc/systemd/system/geopi-sync.service" ]; then
+  sudo systemctl enable geopi-sync.service
+  sudo systemctl restart geopi-sync.service
+fi
 sudo systemctl status geopi.service --no-pager
 
 echo "=== Done! GeoPi Bench is live on http://$(hostname -I | awk '{print $1}'):8000 ==="

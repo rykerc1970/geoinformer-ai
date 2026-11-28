@@ -1,0 +1,18 @@
+[Unit]
+Description=GeoInformer AI Background Supabase Sync Worker
+After=network-online.target geopi.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/geopi-bench
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/pi/geopi-bench/.env
+ExecStart=/home/pi/geopi-bench/.venv/bin/python -m runtime.geopi.supabase_sync
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
