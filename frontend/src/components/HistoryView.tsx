@@ -201,16 +201,16 @@ export function HistoryView({
   return (
     <div className="space-y-5">
       {/* Header & Exports */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[var(--text-primary)]">Scan Ledger & History</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">Scan Ledger & History</h1>
           <p className="text-xs text-[var(--text-muted)] mt-0.5 font-mono tabular-nums">
             Showing {filtered.length} of {scans.length} recorded scans
             {selectedIds.size > 0 ? ` · ${selectedIds.size} selected` : ''}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto">
           <button
             type="button"
             onClick={handleExportRetrainZip}
@@ -218,8 +218,9 @@ export function HistoryView({
             title="Package failed, unknown, and operator-corrected scans into an ImageFolder ZIP for workstation fine-tuning"
             className="btn btn-md btn-primary"
           >
-            <FolderUp className="w-4 h-4" aria-hidden="true" />
-            <span>Export Retrain Set ({retrainTargets.length})</span>
+            <FolderUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Retrain ({retrainTargets.length})</span>
+            <span className="hidden sm:inline">Export Retrain Set ({retrainTargets.length})</span>
           </button>
 
           <button
@@ -228,8 +229,9 @@ export function HistoryView({
             disabled={exportTargets.length === 0 || isExporting}
             className="btn btn-md btn-secondary"
           >
-            <Archive className="w-4 h-4" aria-hidden="true" />
-            <span>
+            <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Bundle (.zip)</span>
+            <span className="hidden sm:inline">
               Export Bundle (.zip + Images{selectedIds.size > 0 ? ` · ${selectedIds.size}` : ''})
             </span>
           </button>
@@ -240,8 +242,9 @@ export function HistoryView({
             disabled={exportTargets.length === 0}
             className="btn btn-md btn-secondary"
           >
-            <Download className="w-4 h-4" aria-hidden="true" />
-            <span>Export CSV</span>
+            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">CSV</span>
+            <span className="hidden sm:inline">Export CSV</span>
           </button>
 
           <button
@@ -250,7 +253,7 @@ export function HistoryView({
             disabled={scans.length === 0}
             className="btn btn-md btn-danger"
           >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
+            <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Clear</span>
           </button>
         </div>
@@ -336,7 +339,7 @@ export function HistoryView({
             type="button"
             onClick={() => setExportBanner(null)}
             aria-label="Dismiss export notice"
-            className="btn btn-icon !h-7 !w-7 btn-secondary"
+            className="btn btn-icon btn-compact !h-7 !w-7 btn-secondary shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -344,9 +347,9 @@ export function HistoryView({
       )}
 
       {/* Filters Bar */}
-      <div className="panel-card p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
-          <div className="lg:col-span-2 relative">
+      <div className="panel-card p-3.5 sm:p-4 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-2.5">
+          <div className="sm:col-span-2 md:col-span-3 xl:col-span-2 relative">
             <Search
               className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2"
               aria-hidden="true"
@@ -496,18 +499,18 @@ export function HistoryView({
 
       {/* Clear Confirmation Banner */}
       {clearModalOpen && (
-        <div className="panel-card border-rose-300 dark:border-rose-800 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="panel-card border-rose-300 dark:border-rose-800 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
             Type CLEAR_HISTORY to delete all scan records and local media files:
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input
               type="text"
               value={clearPhrase}
               onChange={(e) => setClearPhrase(e.target.value)}
               placeholder="CLEAR_HISTORY"
               aria-label="Confirmation phrase CLEAR_HISTORY"
-              className="input-control font-mono"
+              className="input-control font-mono flex-1 sm:w-44"
             />
             <button
               type="button"
@@ -536,9 +539,143 @@ export function HistoryView({
         </div>
       )}
 
-      {/* Table */}
-      <div className="panel-card overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+      {/* Mobile Card List (< 768px) + Tablet/Desktop Table (>= 768px) */}
+      <div className="panel-card overflow-hidden">
+        <div className="md:hidden divide-y divide-[var(--border-hairline)]">
+          {filtered.length === 0 ? (
+            <div className="py-10 px-4 text-center text-xs text-[var(--text-muted)]">
+              No scans match the active filters.
+            </div>
+          ) : (
+            filtered.map((scan) => {
+              const massFmt = formatMassReadout(scan.mass.value_g, scan.mass.status);
+              const retrainFlag = isRetrainCandidate(scan);
+              const correctedName = scan.user_verification.corrected_specimen_id
+                ? specimensById[scan.user_verification.corrected_specimen_id]?.name ??
+                  scan.user_verification.corrected_specimen_id
+                : null;
+              return (
+                <article key={scan.scan_id} className="p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(scan.scan_id)}
+                        onChange={() => toggleRow(scan.scan_id)}
+                        aria-label={`Select scan ${scan.scan_id}`}
+                        className="w-4 h-4 rounded border-[var(--border-strong)] shrink-0"
+                      />
+                      {scan.thumbnail_url ? (
+                        <button
+                          type="button"
+                          onClick={() => openTriageModal(scan)}
+                          aria-label={`Preview and relabel ${scan.predicted_name ?? scan.scan_id}`}
+                          className="w-12 h-12 rounded bg-white p-0.5 border border-[var(--border-hairline)] shrink-0 overflow-hidden"
+                        >
+                          <img
+                            src={scan.thumbnail_url}
+                            alt={scan.predicted_name ?? 'Scan thumbnail'}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-contain"
+                          />
+                        </button>
+                      ) : (
+                        <div className="w-12 h-12 rounded bg-[var(--bg-well)] shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[var(--text-primary)] truncate">
+                          {scan.predicted_name ?? 'Unclassified'}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-secondary)]">
+                          {decisionLabel(scan.decision_status)} ·{' '}
+                          <span className="font-mono tabular-nums">
+                            {scan.top1_score !== null ? `${(scan.top1_score * 100).toFixed(1)}%` : '—'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right font-mono tabular-nums shrink-0">
+                      <div
+                        className={
+                          massFmt.available ? 'font-bold text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+                        }
+                      >
+                        {massFmt.available ? massFmt.primary : 'No mass'}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        {new Date(scan.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`capitalize font-semibold ${
+                          scan.user_verification.status === 'confirmed'
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : scan.user_verification.status === 'corrected'
+                              ? 'text-[var(--ochre)]'
+                              : scan.user_verification.status === 'rejected'
+                                ? 'text-rose-700 dark:text-rose-400'
+                                : 'text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {scan.user_verification.status === 'corrected' && correctedName
+                          ? `Corrected → ${correctedName}`
+                          : scan.user_verification.status}
+                      </span>
+                      {retrainFlag && (
+                        <span className="font-mono text-[var(--accent-text)]">· Retrain Queue</span>
+                      )}
+                    </div>
+                    <span className="font-mono tabular-nums">
+                      {scan.source === 'pi-camera' ? 'Pi Cam' : 'Upload'} ·{' '}
+                      {scan.timings.total_pipeline_ms.toFixed(0)} ms
+                    </span>
+                  </div>
+
+                  {scan.user_verification.notes && (
+                    <p className="text-[11px] text-[var(--text-secondary)] bg-[var(--bg-subtle)] rounded px-2.5 py-1.5">
+                      {scan.user_verification.notes}
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openTriageModal(scan)}
+                      className="btn btn-sm btn-secondary flex-1"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Triage</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenScan(scan.scan_id)}
+                      className="btn btn-sm btn-secondary flex-1"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Inspect</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteScan(scan.scan_id)}
+                      aria-label={`Delete scan ${scan.scan_id}`}
+                      className="btn btn-icon btn-danger shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-muted)]">
               <th className="py-3 pl-4 pr-2 w-8">
@@ -708,8 +845,9 @@ export function HistoryView({
                 );
               })
             )}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Inline Quick Triage & Relabel Modal */}
@@ -719,16 +857,16 @@ export function HistoryView({
           aria-modal="true"
           aria-label="Quick scan triage and relabel"
           onClick={() => setTriageScanId(null)}
-          className="fixed inset-0 z-50 bg-black/75 p-4 flex items-center justify-center"
+          className="fixed inset-0 z-50 bg-black/75 p-3 sm:p-4 flex items-center justify-center"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl panel-card overflow-hidden"
+            className="w-full max-w-xl max-h-[92dvh] flex flex-col panel-card overflow-hidden"
           >
-            <div className="panel-ribbon px-4 py-3 flex items-center justify-between">
-              <div>
+            <div className="panel-ribbon px-4 py-3 flex items-center justify-between shrink-0">
+              <div className="min-w-0 pr-2">
                 <h2 className="text-sm font-semibold">Quick Triage & Retrain Labeling</h2>
-                <p className="text-[11px] font-mono text-[#CBD3DF]">
+                <p className="text-[11px] font-mono text-[#CBD3DF] truncate">
                   {triageScan.scan_id} · {decisionLabel(triageScan.decision_status)}
                 </p>
               </div>
@@ -736,13 +874,13 @@ export function HistoryView({
                 type="button"
                 onClick={() => setTriageScanId(null)}
                 aria-label="Close triage modal"
-                className="btn btn-icon btn-header"
+                className="btn btn-icon btn-compact btn-header shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-4 items-start">
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-4 items-start overflow-y-auto">
               <div className="h-44 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-1.5 flex items-center justify-center">
                 {triageScan.captured_image_url ? (
                   <img
@@ -770,12 +908,12 @@ export function HistoryView({
                   <label htmlFor="triage-class" className="block text-[var(--text-muted)] mb-1">
                     Assign Ground-Truth Class (for Retrain Dataset)
                   </label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                     <select
                       id="triage-class"
                       value={triageCorrection}
                       onChange={(e) => setTriageCorrection(e.target.value)}
-                      className="input-control flex-1"
+                      className="input-control w-full sm:flex-1"
                     >
                       {specimens.map((sp) => (
                         <option key={sp.id} value={sp.id}>
@@ -789,7 +927,7 @@ export function HistoryView({
                         onVerify(triageScan.scan_id, 'corrected', triageCorrection, triageNotes.trim() || null);
                         setTriageScanId(null);
                       }}
-                      className="btn btn-md btn-primary shrink-0"
+                      className="btn btn-md btn-primary w-full sm:w-auto shrink-0"
                     >
                       Save Corrected Label
                     </button>
@@ -811,14 +949,14 @@ export function HistoryView({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)]">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => {
                         onVerify(triageScan.scan_id, 'confirmed', null, triageNotes.trim() || null);
                         setTriageScanId(null);
                       }}
-                      className="btn btn-sm btn-success"
+                      className="btn btn-sm btn-success flex-1 sm:flex-none"
                     >
                       Confirm Prediction
                     </button>
@@ -828,7 +966,7 @@ export function HistoryView({
                         onVerify(triageScan.scan_id, 'rejected', null, triageNotes.trim() || null);
                         setTriageScanId(null);
                       }}
-                      className="btn btn-sm btn-danger"
+                      className="btn btn-sm btn-danger flex-1 sm:flex-none"
                     >
                       Mark Incorrect
                     </button>
@@ -839,7 +977,7 @@ export function HistoryView({
                       onOpenScan(triageScan.scan_id);
                       setTriageScanId(null);
                     }}
-                    className="btn btn-sm btn-secondary"
+                    className="btn btn-sm btn-secondary w-full sm:w-auto"
                   >
                     Open in Live Scan →
                   </button>

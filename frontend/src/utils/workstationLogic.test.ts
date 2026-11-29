@@ -8,6 +8,8 @@ import {
   filterAndSortScans,
   formatMassReadout,
   isRetrainCandidate,
+  normalizeHealthPayload,
+  normalizeScanRecord,
   resolveActiveScan,
   resolveDisplayedSpecimen,
   resolveRetrainTargetClass,
@@ -15,7 +17,7 @@ import {
   selectScansForExport,
   shouldShowReferenceImage,
 } from './workstationLogic';
-import type { ScanRecord, Specimen } from '../types';
+import type { HealthPayload, ScanRecord, Specimen } from '../types';
 
 const makeScan = (overrides: Partial<ScanRecord> = {}): ScanRecord => ({
   scan_id: 'scan-1',
@@ -238,4 +240,76 @@ test('resolveActiveScan returns null when cleared even if history has scans', ()
   assert.equal(resolveActiveScan([s1, s2], null), null);
   assert.equal(resolveActiveScan([s1, s2], 'scan-b')?.scan_id, 'scan-b');
   assert.equal(resolveActiveScan([s1, s2], 'deleted-id'), null);
+});
+
+test('normalizeScanRecord builds top_candidates from all_scores and handles null blur_score', () => {
+  const specs = {
+    pyrite: { id: 'pyrite', name: 'Pyrite', reference_image_url: '/ref/pyrite.jpg' } as Specimen,
+    limestone: { id: 'limestone', name: 'Limestone', reference_image_url: '/ref/limestone.jpg' } as Specimen,
+    granite: { id: 'granite', name: 'Granite', reference_image_url: '/ref/granite.jpg' } as Specimen,
+  };
+  const raw = makeScan({
+    decision_status: 'unknown_specimen',
+    predicted_class_id: null,
+    predicted_name: null,
+    top_candidates: undefined,
+    all_scores: {
+      granite: 0.035,
+      limestone: 0.109,
+      pyrite: 0.184,
+      sandstone: 0.031,
+    },
+    quality: { blur_score: null, exposure_status: null, framing_status: null },
+  });
+
+  const normalized = normalizeScanRecord(raw, specs);
+  assert.equal(normalized.top_candidates?.length, 3);
+  assert.deepEqual(normalized.top_candidates?.[0], {
+    class_id: 'pyrite',
+    name: 'Pyrite',
+    score: 0.184,
+  });
+  assert.equal(normalized.top_candidates?.[1]?.class_id, 'limestone');
+  assert.equal(normalized.quality.blur_score, null);
+  assert.equal(normalized.quality.exposure_status, 'unknown');
+
+  const manifest = buildRetrainManifestCsv([normalized]);
+  assert.ok(manifest.includes('unknown_needs_review'));
+});
+
+test('normalizeHealthPayload flattens Pi host.throttling and host.memory fields', () => {
+  const raw = {
+    status: 'ok',
+    app_name: 'GeoInformer AI',
+    offline_only: true,
+    host: {
+      hostname: 'pi',
+      os: 'Linux',
+      arch: 'aarch64',
+      python_version: '3.13.5',
+      uptime_seconds: 1200,
+      cpu_temp_c: 45.6,
+      throttling: {
+        raw: 'throttled=0x0',
+        undervoltage_now: false,
+        throttled_now: false,
+        undervoltage_occurred: false,
+        throttled_occurred: false,
+      },
+      memory: {
+        process_rss_mb: 107.2,
+        system_total_mb: 904.9,
+        system_available_mb: 612.3,
+      },
+      process_rss_mb: null,
+      system_total_mb: null,
+      system_available_mb: null,
+    },
+  } as unknown as HealthPayload;
+
+  const normalized = normalizeHealthPayload(raw);
+  assert.equal(normalized.host.throttled_raw, 'throttled=0x0');
+  assert.equal(normalized.host.process_rss_mb, 107.2);
+  assert.equal(normalized.host.system_total_mb, 904.9);
+  assert.equal(normalized.host.system_available_mb, 612.3);
 });

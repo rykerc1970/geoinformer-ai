@@ -11,6 +11,7 @@ interface VisualComparatorProps {
   onChangeViewMode: (mode: 'compare' | 'live_feed') => void;
   heightClass?: string;
   isLiveBackend?: boolean;
+  className?: string;
 }
 
 const LIVE_FEED_PREVIEW_BY_PAN: Record<'pyrite' | 'magnetite' | 'empty' | 'overload', { url: string | null; label: string }> = {
@@ -38,8 +39,9 @@ export function VisualComparator({
   panPreset,
   viewMode,
   onChangeViewMode,
-  heightClass = 'h-52 sm:h-56',
+  heightClass = 'h-48 sm:h-56 md:h-64 lg:h-56',
   isLiveBackend = false,
+  className = '',
 }: VisualComparatorProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -104,7 +106,7 @@ export function VisualComparator({
     }
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)]">
         {/* Left: Captured Sample */}
         <figure className="p-3 flex flex-col">
           <figcaption className="flex items-center justify-between text-xs mb-2">
@@ -201,8 +203,8 @@ export function VisualComparator({
 
   return (
     <>
-      <section aria-label="Visual specimen comparator" className="panel-card overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex flex-wrap items-center justify-between gap-2">
+      <section aria-label="Visual specimen comparator" className={`panel-card overflow-hidden ${className}`.trim()}>
+        <div className="px-3 sm:px-4 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 text-xs">
             <div
               role="tablist"
@@ -295,15 +297,23 @@ export function VisualComparator({
         </div>
 
         {viewMode === 'live_feed' ? (
-          <div className="p-4">
-            <div className="flex items-center justify-between text-xs mb-2">
+          <div className="p-3 sm:p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs mb-2">
               <span className="font-semibold text-[var(--text-primary)]">Live Rig Viewfinder</span>
-              <span className="font-mono text-[var(--text-muted)]">{isLiveBackend ? 'OV5647 On-Demand · 1296×972 · Ready for Capture' : liveStage.label}</span>
+              <span className="font-mono text-[11px] sm:text-xs text-[var(--text-muted)]">
+                {isLiveBackend
+                  ? 'OV5647 On-Demand · 1296×972 · Ready for Capture'
+                  : liveStage.label}
+              </span>
             </div>
             <div
               className={`relative ${heightClass} w-full overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-2 flex items-center justify-center`}
             >
-              {isLiveBackend ? (<p className="relative z-10 text-xs text-[var(--text-muted)] text-center max-w-sm px-3 py-1.5 rounded bg-[var(--bg-well)]/90">OV5647 captures a full-frame still when you press Capture Specimen. Center your rock inside the frame.</p>) : liveStage.url ? (
+              {isLiveBackend ? (
+                <p className="relative z-10 text-xs text-[var(--text-muted)] text-center max-w-sm px-3 py-1.5 rounded bg-[var(--bg-well)]/90">
+                  OV5647 captures a full-frame still when you press Capture Specimen. Center your rock inside the frame.
+                </p>
+              ) : liveStage.url ? (
                 <img
                   src={liveStage.url}
                   alt="Live camera stage preview"
@@ -331,26 +341,28 @@ export function VisualComparator({
           aria-modal="true"
           aria-label="Expanded specimen comparator"
           onClick={() => setExpanded(false)}
-          className="fixed inset-0 z-50 bg-black/75 p-4 sm:p-6 flex items-center justify-center"
+          className="fixed inset-0 z-50 bg-black/75 p-3 sm:p-6 flex items-center justify-center"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-6xl panel-card overflow-hidden"
+            className="w-full max-w-6xl max-h-[92dvh] flex flex-col panel-card overflow-hidden"
           >
-            <div className="panel-ribbon px-4 py-3 flex items-center justify-between">
-              <span className="text-sm font-semibold">
+            <div className="panel-ribbon px-4 py-3 flex items-center justify-between shrink-0">
+              <span className="text-xs sm:text-sm font-semibold truncate pr-2">
                 Full-Scale Specimen Comparator · Zoom {zoom.toFixed(1)}x
               </span>
               <button
                 type="button"
                 onClick={() => setExpanded(false)}
                 aria-label="Close expanded comparator"
-                className="btn btn-icon btn-header"
+                className="btn btn-icon btn-compact btn-header shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            {renderCompareGrid('h-[65vh]')}
+            <div className="overflow-y-auto">
+              {renderCompareGrid('h-[32vh] sm:h-[62vh]')}
+            </div>
           </div>
         </div>
       )}

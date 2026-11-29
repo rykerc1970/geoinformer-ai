@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { HelpCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowUp, HelpCircle } from 'lucide-react';
 import type { Specimen } from '../types';
 import { SpecimenProfile } from './SpecimenProfile';
 
@@ -10,15 +10,26 @@ interface AtlasViewProps {
 export function AtlasView({ specimens }: AtlasViewProps) {
   const [category, setCategory] = useState<'all' | 'rock' | 'mineral_ore' | 'visual_triage'>('all');
   const [selectedId, setSelectedId] = useState<string>(specimens[11]?.id || specimens[0]?.id);
+  const listRef = useRef<HTMLDivElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   const visible = specimens.filter((s) => category === 'all' || s.category === category);
   const selected = specimens.find((s) => s.id === selectedId) ?? specimens[0];
 
+  const handleSelectSpecimen = (id: string) => {
+    setSelectedId(id);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      window.requestAnimationFrame(() => {
+        detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[var(--text-primary)]">
+          <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
             Specimen Atlas (16 Supported Classes)
           </h1>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
@@ -26,36 +37,41 @@ export function AtlasView({ specimens }: AtlasViewProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
-          {[
-            { id: 'all', label: 'All (16)' },
-            { id: 'rock', label: 'Rocks (7)' },
-            { id: 'mineral_ore', label: 'Minerals & Ores (7)' },
-            { id: 'visual_triage', label: 'Triage (2)' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setCategory(tab.id as typeof category)}
-              className={`btn btn-sm ${
-                category === tab.id ? 'btn-primary' : 'btn-secondary !border-transparent'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="w-full lg:w-auto overflow-x-auto">
+          <div className="inline-flex items-center gap-1 p-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] min-w-max">
+            {[
+              { id: 'all', label: 'All (16)' },
+              { id: 'rock', label: 'Rocks (7)' },
+              { id: 'mineral_ore', label: 'Minerals & Ores (7)' },
+              { id: 'visual_triage', label: 'Triage (2)' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCategory(tab.id as typeof category)}
+                className={`btn btn-sm btn-compact !h-8 whitespace-nowrap shrink-0 ${
+                  category === tab.id ? 'btn-primary' : 'btn-secondary !border-transparent'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <div
+          ref={listRef}
+          className="md:col-span-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-2.5"
+        >
           {visible.map((sp) => {
             const active = sp.id === selected.id;
             return (
               <button
                 key={sp.id}
                 type="button"
-                onClick={() => setSelectedId(sp.id)}
+                onClick={() => handleSelectSpecimen(sp.id)}
                 className={`panel-card text-left p-2.5 flex items-center gap-3 transition-colors ${
                   active
                     ? 'border-[var(--ochre-bright)] ring-1 ring-[#D4942A]/35'
@@ -90,11 +106,27 @@ export function AtlasView({ specimens }: AtlasViewProps) {
           })}
         </div>
 
-        <div className="lg:col-span-7 space-y-5">
+        <div ref={detailRef} className="md:col-span-7 space-y-5 scroll-mt-4">
           {selected && (
             <>
-              <div className="panel-card overflow-hidden grid grid-cols-1 sm:grid-cols-[260px_1fr]">
-                <div className="bg-[var(--bg-well)] p-3 flex items-center justify-center h-52 sm:h-56 border-b sm:border-b-0 sm:border-r border-[var(--border-hairline)]">
+              <div className="flex md:hidden items-center justify-between gap-2">
+                <span className="text-xs font-mono text-[var(--text-muted)]">
+                  Selected specimen
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }
+                  className="btn btn-sm btn-secondary"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>All Specimens</span>
+                </button>
+              </div>
+
+              <div className="panel-card overflow-hidden grid grid-cols-1 sm:grid-cols-[220px_1fr] lg:grid-cols-[260px_1fr]">
+                <div className="bg-[var(--bg-well)] p-3 flex items-center justify-center h-48 sm:h-56 border-b sm:border-b-0 sm:border-r border-[var(--border-hairline)]">
                   <img
                     src={selected.reference_image_url}
                     alt={`Reference ${selected.name}`}
@@ -130,7 +162,7 @@ export function AtlasView({ specimens }: AtlasViewProps) {
           )}
 
           {/* Out-of-Scope / Unknown Specimen guidance */}
-          <section className="panel-card p-5 flex items-start gap-3">
+          <section className="panel-card p-4 sm:p-5 flex items-start gap-3">
             <HelpCircle className="w-5 h-5 text-[var(--ochre)] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1 text-xs text-[var(--text-secondary)]">
               <h2 className="font-bold text-[var(--text-primary)]">

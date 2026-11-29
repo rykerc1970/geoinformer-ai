@@ -70,14 +70,14 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => {
             setShowCorrectionPicker(false);
             onVerify(scan.scan_id, 'confirmed', null, notes.trim() || null);
           }}
-          className={`btn btn-md w-full ${
+          className={`btn btn-md !px-2 sm:!px-3 w-full ${
             scan.user_verification.status === 'confirmed' ? 'btn-success' : 'btn-secondary'
           }`}
         >
@@ -87,7 +87,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
         <button
           type="button"
           onClick={() => setShowCorrectionPicker((v) => !v)}
-          className={`btn btn-md w-full ${
+          className={`btn btn-md !px-2 sm:!px-3 w-full ${
             scan.user_verification.status === 'corrected' || showCorrectionPicker
               ? 'btn-accent-outline'
               : 'btn-secondary'
@@ -102,7 +102,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
             setShowCorrectionPicker(false);
             onVerify(scan.scan_id, 'rejected', null, notes.trim() || null);
           }}
-          className={`btn btn-md w-full ${
+          className={`btn btn-md !px-2 sm:!px-3 w-full ${
             scan.user_verification.status === 'rejected' ? 'btn-danger' : 'btn-secondary'
           }`}
         >
@@ -111,7 +111,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
       </div>
 
       {showCorrectionPicker && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <label htmlFor={`correct-select-${scan.scan_id}`} className="sr-only">
             Correct specimen class
           </label>
@@ -119,7 +119,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
             id={`correct-select-${scan.scan_id}`}
             value={selectedCorrection}
             onChange={(e) => setSelectedCorrection(e.target.value)}
-            className="input-control flex-1"
+            className="input-control w-full sm:flex-1"
           >
             {specimens.map((sp) => (
               <option key={sp.id} value={sp.id}>
@@ -130,14 +130,14 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
           <button
             type="button"
             onClick={() => onVerify(scan.scan_id, 'corrected', selectedCorrection, notes.trim() || null)}
-            className="btn btn-md btn-primary shrink-0"
+            className="btn btn-md btn-primary w-full sm:w-auto shrink-0"
           >
             Save Correction
           </button>
         </div>
       )}
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
         <label htmlFor={`notes-${scan.scan_id}`} className="sr-only">
           Verification notes
         </label>
@@ -147,7 +147,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Add streak, magnet, or hardness notes..."
-          className="input-control flex-1"
+          className="input-control w-full sm:flex-1"
         />
         {notesDirty && (
           <button
@@ -160,7 +160,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
                 notes.trim() || null
               )
             }
-            className="btn btn-md btn-secondary shrink-0"
+            className="btn btn-md btn-secondary w-full sm:w-auto shrink-0"
           >
             <Check className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Save Note</span>

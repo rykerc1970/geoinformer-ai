@@ -60,13 +60,13 @@ export function TestSpecimenModal({
       aria-modal="true"
       aria-labelledby="test-specimen-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg panel-card overflow-hidden"
+        className="w-full max-w-lg max-h-[90dvh] flex flex-col panel-card overflow-hidden"
       >
-        <div className="panel-ribbon px-5 py-3 flex items-center justify-between">
+        <div className="panel-ribbon px-4 sm:px-5 py-3 flex items-center justify-between shrink-0">
           <h2 id="test-specimen-title" className="text-sm font-semibold">
             Browser Test Bench
           </h2>
@@ -74,13 +74,13 @@ export function TestSpecimenModal({
             type="button"
             onClick={onClose}
             aria-label="Close Test Specimen modal"
-            className="btn btn-icon btn-header"
+            className="btn btn-icon btn-compact btn-header"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto">
           <p className="text-[var(--text-secondary)] leading-relaxed">
             Runs an uploaded JPEG/PNG/WebP through the identical local quality gate and INT8 LiteRT pipeline.
             Source is tagged <span className="font-mono text-[var(--text-primary)]">browser-upload</span> with{' '}

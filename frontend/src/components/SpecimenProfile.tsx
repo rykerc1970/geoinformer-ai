@@ -9,6 +9,7 @@ interface SpecimenProfileProps {
   mode?: 'full' | 'compact';
   chromeless?: boolean;
   stageCleared?: boolean;
+  className?: string;
 }
 
 export function SpecimenProfile({
@@ -18,6 +19,7 @@ export function SpecimenProfile({
   mode = 'full',
   chromeless = false,
   stageCleared = false,
+  className = '',
 }: SpecimenProfileProps) {
   const [checkedByContext, setCheckedByContext] = useState<Record<string, Record<number, boolean>>>({});
 
@@ -28,7 +30,9 @@ export function SpecimenProfile({
     // Keep keyboard state clean on specimen transition
   }, [contextKey]);
 
-  const wrapperClass = chromeless ? 'space-y-4' : 'panel-card p-5 space-y-4';
+  const wrapperClass = chromeless
+    ? `space-y-4 ${className}`.trim()
+    : `panel-card p-4 sm:p-5 space-y-4 ${className}`.trim();
 
   if (!specimen && stageCleared) {
     return (
@@ -220,7 +224,7 @@ export function SpecimenProfile({
                   type="button"
                   onClick={() => toggleCheck(idx)}
                   aria-pressed={checked}
-                  className="w-full flex items-start gap-2 text-left text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] py-0.5"
+                  className="w-full min-h-[40px] flex items-start gap-2.5 text-left text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] py-1.5 px-1.5 -mx-1.5 rounded hover:bg-[var(--bg-subtle)] transition-colors"
                 >
                   {checked ? (
                     <CheckSquare className="w-4 h-4 text-[var(--ochre)] shrink-0 mt-0.5" />

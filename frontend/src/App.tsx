@@ -114,6 +114,7 @@ export default function App() {
     }
   }, []);
 
+  // Probe live Pi FastAPI backend on mount; fall back cleanly to offline preview dataset when absent
   useEffect(() => {
     let cancelled = false;
 
@@ -179,6 +180,7 @@ export default function App() {
     };
   }, []);
 
+  // Subscribe to live Pi SSE stream + resilient polling fallback when live backend is active
   useEffect(() => {
     if (backendMode !== 'live') return;
 
@@ -827,7 +829,7 @@ export default function App() {
         onToggleTheme={() => setIsDark((d) => !d)}
       />
 
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-4">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
         {actionError && (
           <div
             role="alert"
@@ -838,7 +840,7 @@ export default function App() {
               type="button"
               onClick={() => setActionError(null)}
               aria-label="Dismiss error banner"
-              className="btn btn-icon !h-6 !w-6 btn-secondary shrink-0"
+              className="btn btn-icon btn-compact !h-6 !w-6 btn-secondary shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
