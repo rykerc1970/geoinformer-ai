@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Camera, RotateCcw, Scale, X } from 'lucide-react';
+import { AlertTriangle, Camera, RotateCcw, Scale, Smartphone, X } from 'lucide-react';
 import type {
+  CameraSource,
+  PanPreset,
   ScaleStatus,
   ScanRecord,
   Specimen,
@@ -8,7 +10,9 @@ import type {
 } from '../types';
 import {
   decisionLabel,
+  detectReversedWiring,
   formatMassReadout,
+  formatScanSourceLabel,
   resolveDisplayedSpecimen,
 } from '../utils/workstationLogic';
 import { SpecimenProfile } from './SpecimenProfile';
@@ -23,15 +27,20 @@ interface LiveScanViewsProps {
   specimensById: Record<string, Specimen>;
   isCapturing: boolean;
   tareMessage: string | null;
-  panPreset: 'pyrite' | 'magnetite' | 'empty' | 'overload';
+  panPreset: PanPreset;
   viewMode: 'compare' | 'live_feed';
+  cameraSource: CameraSource;
   onChangeViewMode: (mode: 'compare' | 'live_feed') => void;
-  onSelectPanPreset: (preset: 'pyrite' | 'magnetite' | 'empty' | 'overload') => void;
+  onChangeCameraSource: (source: CameraSource) => void;
+  onSelectPanPreset: (preset: PanPreset) => void;
   onSelectScan: (scanId: string) => void;
   onDismissTareMessage: () => void;
   onCapture: () => void;
+  onCaptureDeviceFile: (file: File) => void;
+  onRegisterCaptureHandler: (handler: (() => void) | null) => void;
   onNewScan: () => void;
   onTare: (confirm: boolean, allowPanShift?: boolean) => void;
+  onTogglePolarity: () => void;
   onVerify: (
     scanId: string,
     status: VerificationStatus,
@@ -64,13 +73,18 @@ export function LiveScanViews({
   tareMessage,
   panPreset,
   viewMode,
+  cameraSource,
   onChangeViewMode,
+  onChangeCameraSource,
   onSelectPanPreset,
   onSelectScan,
   onDismissTareMessage,
   onCapture,
+  onCaptureDeviceFile,
+  onRegisterCaptureHandler,
   onNewScan,
   onTare,
+  onTogglePolarity,
   onVerify,
   onOpenSetup,
   onOpenHistory,
@@ -78,7 +92,8 @@ export function LiveScanViews({
 }: LiveScanViewsProps) {
   const [confirmTareOpen, setConfirmTareOpen] = useState(false);
 
-  const liveMass = formatMassReadout(scale.reading_g, scale.stability_status);
+  const liveMass = formatMassReadout(scale.reading_g, scale.stability_status, scale.connected);
+  const reversedWiring = detectReversedWiring(scale);
   const scanMass = scan ? formatMassReadout(scan.mass.value_g, scan.mass.status) : null;
   const resolved = resolveDisplayedSpecimen(scan, specimensById);
 
@@ -99,6 +114,8 @@ export function LiveScanViews({
       ? scan.top1_score - scan.runner_up_score
       : null;
 
+  const isDisconnected = !scale.connected || scale.stability_status === 'disconnected';
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-start">
       {/* Left Control & Telemetry Rail (flattened via contents below lg for mobile/tablet ordering) */}
@@ -115,18 +132,26 @@ export function LiveScanViews({
             </div>
             <span
               className={`text-xs font-semibold ${
-                scale.stability_status === 'stable'
-                  ? 'text-emerald-300'
-                  : scale.overload_status === 'overload'
-                    ? 'text-rose-300'
-                    : 'text-[#E2A43B]'
+                isDisconnected
+                  ? 'text-rose-300'
+                  : scale.stability_status === 'stable'
+                    ? reversedWiring
+                      ? 'text-[#E2A43B]'
+                      : 'text-emerald-300'
+                    : scale.overload_status === 'overload'
+                      ? 'text-rose-300'
+                      : 'text-[#E2A43B]'
               }`}
             >
-              {scale.stability_status === 'stable'
-                ? '● Stable'
-                : scale.overload_status === 'overload'
-                  ? '✖ Overload'
-                  : (scale.stability_status ?? 'connecting').replace(/_/g, ' ')}
+              {isDisconnected
+                ? '○ Disconnected'
+                : scale.stability_status === 'stable'
+                  ? reversedWiring
+                    ? '▲ Polarity Reversed'
+                    : '● Stable'
+                  : scale.overload_status === 'overload'
+                    ? '✖ Overload'
+                    : (scale.stability_status ?? 'connecting').replace(/_/g, ' ')}
             </span>
           </div>
 
@@ -144,37 +169,108 @@ export function LiveScanViews({
               </div>
               <p className="text-xs text-[var(--text-muted)] mt-1 font-mono tabular-nums">
                 {liveMass.available
-                  ? `Spread ${typeof scale.spread_g === 'number' ? scale.spread_g.toFixed(3) : '0.000'} g · ${scale.configured_rate_sps ?? 10} SPS · Cal v${scale.calibration_version ?? 1}`
-                  : liveMass.detail}
+                  ? `Spread ${typeof scale.spread_g === 'number' ? scale.spread_g.toFixed(3) : '0.000'} g · ${scale.configured_rate_sps ?? 10} SPS · BCM ${scale.dt_bcm}/${scale.sck_bcm}${scale.polarity_inverted ? ' · Inv' : ''}`
+                  : isDisconnected
+                    ? `${liveMass.detail} · DT=BCM ${scale.dt_bcm} / SCK=BCM ${scale.sck_bcm}`
+                    : liveMass.detail}
               </p>
             </div>
+
+            {reversedWiring && (
+              <div className="rounded-md border border-[var(--ochre-border)] bg-[var(--ochre-soft)] p-3 text-xs space-y-2">
+                <div className="flex items-start gap-2 text-[var(--ochre)] font-semibold">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Negative mass detected — A+ and A- load-cell wires may be reversed.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onTogglePolarity}
+                  className="btn btn-sm btn-primary w-full"
+                >
+                  Invert A+ / A- Polarity in Software
+                </button>
+              </div>
+            )}
 
             <div className="text-xs text-[var(--text-secondary)] border-t border-[var(--border-hairline)] pt-3 flex items-center justify-between gap-2">
               <span>
                 {liveMass.available && typeof scale.reading_g === 'number'
                   ? `Next Pi scan will snapshot ${scale.reading_g.toFixed(2)} g.`
-                  : 'Scale unavailable — scan proceeds as image-only.'}
+                  : isDisconnected
+                    ? 'No scale connected — scan proceeds as image-only.'
+                    : 'Scale unavailable — scan proceeds as image-only.'}
               </span>
-              {!liveMass.available && (
+              {(!liveMass.available || isDisconnected) && (
                 <button
                   type="button"
                   onClick={onOpenSetup}
                   className="btn btn-sm btn-secondary shrink-0"
                 >
-                  Calibrate →
+                  {isDisconnected ? 'Test & Setup →' : 'Calibrate →'}
                 </button>
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[var(--text-muted)]">Camera input</span>
+                <div
+                  role="group"
+                  aria-label="Capture camera input"
+                  className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 gap-0.5"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={cameraSource === 'pi_rig'}
+                    onClick={() => onChangeCameraSource('pi_rig')}
+                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded transition-colors ${
+                      cameraSource === 'pi_rig'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Camera className="w-3 h-3" aria-hidden="true" />
+                    <span>Pi OV5647</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={cameraSource === 'device_camera'}
+                    onClick={() => {
+                      onChangeCameraSource('device_camera');
+                      onChangeViewMode('live_feed');
+                    }}
+                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded transition-colors ${
+                      cameraSource === 'device_camera'
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Smartphone className="w-3 h-3" aria-hidden="true" />
+                    <span>Phone / Tablet</span>
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={onCapture}
                 disabled={isCapturing}
                 className="btn btn-lg btn-primary w-full"
               >
-                <Camera className="w-4 h-4" aria-hidden="true" />
-                <span>{isCapturing ? 'Capturing Specimen...' : 'Capture Specimen'}</span>
+                {cameraSource === 'device_camera' ? (
+                  <Smartphone className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Camera className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>
+                  {isCapturing
+                    ? 'Capturing Specimen...'
+                    : cameraSource === 'device_camera'
+                      ? 'Capture (Phone / Tablet Cam)'
+                      : 'Capture Specimen'}
+                </span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -204,7 +300,9 @@ export function LiveScanViews({
             {confirmTareOpen && (
               <div className="panel-well p-3 space-y-2.5 text-xs">
                 <p className="text-[var(--text-secondary)]">
-                  Confirm the scale platform is empty and settled before zeroing tare offset.
+                  {isDisconnected
+                    ? 'No scale connected. Check HX711 DT/SCK wiring in Hardware Setup before taring.'
+                    : 'Confirm the scale platform is empty and settled before zeroing tare offset.'}
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -251,30 +349,30 @@ export function LiveScanViews({
                 <select
                   id="pan-sim-select"
                   value={panPreset}
-                  onChange={(e) =>
-                    onSelectPanPreset(e.target.value as 'pyrite' | 'magnetite' | 'empty' | 'overload')
-                  }
+                  onChange={(e) => onSelectPanPreset(e.target.value as PanPreset)}
                   className="input-control w-full lg:w-auto lg:!h-8 text-xs min-w-0"
                 >
+                  <option value="disconnected">No scale connected (HX711 offline)</option>
+                  <option value="empty">Empty pan (0.00 g)</option>
                   <option value="pyrite">Pyrite on pan (142.35 g)</option>
                   <option value="magnetite">Magnetite on pan (218.60 g)</option>
-                  <option value="empty">Empty pan (0.00 g)</option>
-                  <option value="overload">Scale overload / drift</option>
+                  <option value="reversed_wires">Reversed A+ / A- wires (-142.35 g)</option>
+                  <option value="overload">Scale overload / rail fault</option>
                 </select>
               </div>
             )}
           </div>
         </section>
 
-        {/* Classification & Human Verification Card (or Cleared Ready Card) */}
+        {/* Classification & Human Verification Card (or Ready-for-Scan Standby Card) */}
         {!scan ? (
           <section
-            aria-label="Cleared scan stage"
+            aria-label="Ready for specimen scan"
             className="order-4 md:order-2 md:col-span-7 lg:order-none panel-card p-4 sm:p-5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                ● Bench Stage Cleared
+                ● Ready for Scan
               </p>
               <span className="text-xs font-mono text-[var(--text-muted)]">Standby</span>
             </div>
@@ -282,16 +380,47 @@ export function LiveScanViews({
               Ready for New Specimen
             </h2>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Center the next rock or mineral inside the camera framing guide, verify a stable pan mass above, then press{' '}
-              <span className="font-semibold text-[var(--text-primary)]">Capture Specimen</span>.
+              {cameraSource === 'device_camera' ? (
+                <>
+                  Center the rock or mineral inside your phone/tablet viewfinder, check the scale status above, then press{' '}
+                  <span className="font-semibold text-[var(--text-primary)]">Capture (Phone / Tablet Cam)</span>.
+                </>
+              ) : (
+                <>
+                  Center the rock or mineral inside the camera framing guide, check the scale status above, then press{' '}
+                  <span className="font-semibold text-[var(--text-primary)]">Capture Specimen</span>.
+                </>
+              )}
             </p>
+            <dl className="grid grid-cols-2 gap-2.5 text-xs border-t border-[var(--border-hairline)] pt-3 font-mono tabular-nums">
+              <div>
+                <dt className="text-[var(--text-muted)] font-sans">Camera Stage</dt>
+                <dd className="font-semibold text-[var(--text-primary)] mt-0.5">
+                  {cameraSource === 'device_camera' ? 'Phone / Tablet Cam' : 'OV5647 Ready'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--text-muted)] font-sans">Scale Link</dt>
+                <dd
+                  className={`font-semibold mt-0.5 ${
+                    isDisconnected
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : reversedWiring
+                        ? 'text-[var(--ochre)]'
+                        : 'text-[var(--text-primary)]'
+                  }`}
+                >
+                  {isDisconnected ? 'No scale connected' : liveMass.primary}
+                </dd>
+              </div>
+            </dl>
             {recentScans.length > 0 && (
               <button
                 type="button"
                 onClick={() => onSelectScan(recentScans[0].scan_id)}
                 className="btn btn-sm btn-secondary w-full"
               >
-                Reload Latest Scan ({recentScans[0].predicted_name ?? 'Last Capture'})
+                Inspect Latest Scan ({recentScans[0].predicted_name ?? 'Last Capture'})
               </button>
             )}
           </section>
@@ -389,7 +518,7 @@ export function LiveScanViews({
               <div className="min-w-0">
                 <dt className="text-[var(--text-muted)]">Source & Versions</dt>
                 <dd className="font-mono text-[var(--text-secondary)] mt-0.5 truncate" title={scan.model_version}>
-                  {scan.source === 'pi-camera' ? 'Pi Cam' : 'Upload'} · {scan.preprocessing_version}
+                  {formatScanSourceLabel(scan.source, true)} · {scan.preprocessing_version}
                 </dd>
               </div>
             </dl>
@@ -462,6 +591,11 @@ export function LiveScanViews({
           panPreset={panPreset}
           viewMode={viewMode}
           onChangeViewMode={onChangeViewMode}
+          cameraSource={cameraSource}
+          onChangeCameraSource={onChangeCameraSource}
+          onCaptureDeviceFile={onCaptureDeviceFile}
+          onRegisterCaptureHandler={onRegisterCaptureHandler}
+          isCapturing={isCapturing}
           heightClass="h-48 sm:h-56 md:h-64 lg:h-56"
           isLiveBackend={isLiveBackend}
           className="order-3 md:order-4 md:col-span-12 lg:order-none"

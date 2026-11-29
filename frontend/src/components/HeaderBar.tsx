@@ -14,7 +14,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; mobileLabel: string }> = [
   { id: 'live', label: 'Live Scan', mobileLabel: 'Live Scan' },
   { id: 'history', label: 'History', mobileLabel: 'History' },
   { id: 'atlas', label: 'Specimen Atlas', mobileLabel: 'Atlas' },
-  { id: 'setup', label: 'Pi 3B Setup', mobileLabel: 'Pi Setup' },
+  { id: 'setup', label: 'Hardware Setup', mobileLabel: 'Hardware' },
 ];
 
 function MobileTabIcon({ id, active }: { id: NavTab; active: boolean }) {

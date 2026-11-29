@@ -2,6 +2,7 @@ import type {
   BackupResult,
   BenchmarkResult,
   HealthPayload,
+  Hx711ConfigInput,
   ScaleCalibrationPayload,
   ScaleCalibrationRecord,
   ScaleStatus,
@@ -70,12 +71,15 @@ export const api = {
       window.clearTimeout(timer);
     }
   },
+
   async listSpecimens(): Promise<SpecimenListResponse> {
     return requestJson<SpecimenListResponse>('/api/specimens');
   },
+
   async getScaleStatus(): Promise<ScaleStatus> {
     return requestJson<ScaleStatus>('/api/scale/status');
   },
+
   async tareScale(confirm: boolean, allowPanShift = false): Promise<ScaleStatus> {
     return requestJson<ScaleStatus>('/api/scale/tare', {
       method: 'POST',
@@ -83,9 +87,11 @@ export const api = {
       body: JSON.stringify({ confirm, allow_pan_shift: allowPanShift }),
     });
   },
+
   async getScaleCalibration(): Promise<ScaleCalibrationPayload> {
     return requestJson<ScaleCalibrationPayload>('/api/scale/calibration');
   },
+
   async calibrateScale(
     knownMassG: number,
     confirm: boolean,
@@ -94,9 +100,22 @@ export const api = {
     return requestJson<{ active: ScaleCalibrationRecord; event_id: number }>('/api/scale/calibration', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ known_mass_g: knownMassG, confirm, operator_note: operatorNote }),
+      body: JSON.stringify({
+        known_mass_g: knownMassG,
+        confirm,
+        operator_note: operatorNote,
+      }),
     });
   },
+
+  async configureScale(config: Hx711ConfigInput): Promise<ScaleStatus> {
+    return requestJson<ScaleStatus>('/api/scale/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(config),
+    });
+  },
+
   async listScans(params: {
     limit?: number;
     offset?: number;
@@ -117,15 +136,18 @@ export const api = {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return requestJson<ScanListResponse>(`/api/scans${suffix}`);
   },
+
   async getScan(scanId: string): Promise<ScanRecord> {
     return requestJson<ScanRecord>(`/api/scans/${encodeURIComponent(scanId)}`);
   },
+
   async captureScan(idempotencyKey = makeIdempotencyKey()): Promise<ScanRecord> {
     return requestJson<ScanRecord>('/api/scans/capture', {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
     });
   },
+
   async uploadTestImage(file: File, idempotencyKey = makeIdempotencyKey()): Promise<ScanRecord> {
     const form = new FormData();
     form.append('file', file);
@@ -135,6 +157,7 @@ export const api = {
       body: form,
     });
   },
+
   async verifyScan(
     scanId: string,
     status: VerificationStatus,
@@ -151,11 +174,13 @@ export const api = {
       }),
     });
   },
+
   async deleteScan(scanId: string): Promise<{ deleted: boolean; scan_id: string }> {
     return requestJson<{ deleted: boolean; scan_id: string }>(`/api/scans/${encodeURIComponent(scanId)}`, {
       method: 'DELETE',
     });
   },
+
   async clearHistory(confirm: string): Promise<{ cleared: boolean; deleted_count: number }> {
     return requestJson<{ cleared: boolean; deleted_count: number }>('/api/scans', {
       method: 'DELETE',
@@ -163,12 +188,16 @@ export const api = {
       body: JSON.stringify({ confirm }),
     });
   },
+
   async runBenchmark(runs = 20): Promise<BenchmarkResult> {
     return requestJson<BenchmarkResult>(`/api/admin/benchmark?runs=${encodeURIComponent(String(runs))}`, {
       method: 'POST',
     });
   },
+
   async createBackup(): Promise<BackupResult> {
-    return requestJson<BackupResult>('/api/admin/backup', { method: 'POST' });
+    return requestJson<BackupResult>('/api/admin/backup', {
+      method: 'POST',
+    });
   },
 };

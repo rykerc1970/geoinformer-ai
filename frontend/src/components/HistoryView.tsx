@@ -18,6 +18,7 @@ import {
   decisionLabel,
   filterAndSortScans,
   formatMassReadout,
+  formatScanSourceLabel,
   isRetrainCandidate,
   selectRetrainCandidates,
   selectScansForExport,
@@ -415,6 +416,7 @@ export function HistoryView({
           >
             <option value="all">All Sources</option>
             <option value="pi-camera">Pi Camera</option>
+            <option value="device-camera">Phone / Tablet Cam</option>
             <option value="browser-upload">Browser Upload</option>
           </select>
 
@@ -631,7 +633,7 @@ export function HistoryView({
                       )}
                     </div>
                     <span className="font-mono tabular-nums">
-                      {scan.source === 'pi-camera' ? 'Pi Cam' : 'Upload'} ·{' '}
+                      {formatScanSourceLabel(scan.source, true)} ·{' '}
                       {scan.timings.total_pipeline_ms.toFixed(0)} ms
                     </span>
                   </div>
@@ -749,7 +751,7 @@ export function HistoryView({
                             {scan.predicted_name ?? 'Unclassified'}
                           </div>
                           <div className="text-[11px] text-[var(--text-muted)]">
-                            {scan.source === 'pi-camera' ? 'Pi Camera' : 'Browser Upload'}
+                            {formatScanSourceLabel(scan.source, false)}
                           </div>
                         </div>
                       </div>

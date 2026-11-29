@@ -17,23 +17,52 @@ import {
   SPECIMENS_BY_ID,
 } from './data/specimensData';
 import type {
+  CameraSource,
   HealthPayload,
+  Hx711ConfigInput,
   NavTab,
+  PanPreset,
   ScaleCalibrationRecord,
   ScaleStatus,
   ScanRecord,
   Specimen,
   VerificationStatus,
 } from './types';
+import { prepareCameraImageFile } from './utils/cameraCapture';
 import {
+  computeCalibrationFactor,
+  computeMassFromCounts,
   evaluateScaleTare,
   normalizeHealthPayload,
   normalizeScaleStatus,
   normalizeScanRecord,
   resolveActiveScan,
+  validateHx711Config,
 } from './utils/workstationLogic';
 
 type BackendMode = 'checking' | 'live' | 'preview';
+
+const HX711_STORAGE_KEY = 'geoinformer_hx711_config';
+
+function readStoredHx711Config(): Partial<Hx711ConfigInput> | null {
+  try {
+    const raw = localStorage.getItem(HX711_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<Hx711ConfigInput>;
+    if (typeof parsed !== 'object' || !parsed) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredHx711Config(config: Hx711ConfigInput): void {
+  try {
+    localStorage.setItem(HX711_STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 class TabErrorBoundary extends Component<
   { activeTab: NavTab; onReset: () => void; children: ReactNode },
@@ -86,8 +115,18 @@ export default function App() {
       return false;
     }
   });
-  const [panPreset, setPanPreset] = useState<'pyrite' | 'magnetite' | 'empty' | 'overload'>('pyrite');
-  const [viewMode, setViewMode] = useState<'compare' | 'live_feed'>('compare');
+  const [panPreset, setPanPreset] = useState<PanPreset>('disconnected');
+  const [viewMode, setViewMode] = useState<'compare' | 'live_feed'>('live_feed');
+  const [cameraSource, setCameraSource] = useState<CameraSource>(() => {
+    try {
+      return localStorage.getItem('geoinformer_camera_source') === 'device_camera'
+        ? 'device_camera'
+        : 'pi_rig';
+    } catch {
+      return 'pi_rig';
+    }
+  });
+  const deviceCaptureHandlerRef = useRef<(() => void) | null>(null);
   const [specimens, setSpecimens] = useState<Specimen[]>(SPECIMENS);
   const [health, setHealth] = useState<HealthPayload>(INITIAL_HEALTH);
   const [scale, setScale] = useState<ScaleStatus>(INITIAL_SCALE_STATUS);
@@ -98,6 +137,7 @@ export default function App() {
   const [tareMessage, setTareMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [testModalOpen, setTestModalOpen] = useState(false);
+  const [lastTestCapture, setLastTestCapture] = useState<ScanRecord | null>(null);
 
   const specimensById = useMemo(
     () =>
@@ -138,13 +178,21 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('geoinformer_camera_source', cameraSource);
+    } catch {
+      // ignore storage errors
+    }
+  }, [cameraSource]);
+
   // Probe live Pi FastAPI backend on mount; fall back cleanly to offline preview dataset when absent
   useEffect(() => {
     let cancelled = false;
 
     async function bootstrap() {
       try {
-        const rawHealth = await api.getHealth(2500);
+        const rawHealth = await api.getHealth(4000);
         if (!rawHealth || rawHealth.status !== 'ok' || !rawHealth.model || !rawHealth.host) {
           throw new Error('Backend health payload unavailable');
         }
@@ -167,7 +215,30 @@ export default function App() {
 
         setSpecimens(loadedSpecimens);
         setHealth(normalizeHealthPayload(rawHealth));
-        if (scaleRes) setScale((prev) => normalizeScaleStatus(scaleRes, prev));
+        const storedHx = readStoredHx711Config();
+        if (scaleRes) {
+          setScale((prev) => {
+            const norm = normalizeScaleStatus(scaleRes, prev);
+            if (!storedHx) return norm;
+            const merged = validateHx711Config({
+              dt_bcm: storedHx.dt_bcm ?? norm.dt_bcm,
+              sck_bcm: storedHx.sck_bcm ?? norm.sck_bcm,
+              polarity_inverted: storedHx.polarity_inverted ?? Boolean(norm.polarity_inverted),
+              rate_sps: (storedHx.rate_sps ?? norm.configured_rate_sps) === 80 ? 80 : 10,
+              channel: storedHx.channel ?? norm.hx711_channel ?? 'A',
+              gain: storedHx.gain ?? norm.hx711_gain ?? 128,
+            });
+            return {
+              ...norm,
+              dt_bcm: merged.normalized.dt_bcm,
+              sck_bcm: merged.normalized.sck_bcm,
+              polarity_inverted: merged.normalized.polarity_inverted,
+              configured_rate_sps: merged.normalized.rate_sps,
+              hx711_channel: merged.normalized.channel,
+              hx711_gain: merged.normalized.gain,
+            };
+          });
+        }
         if (calRes) {
           const hist =
             Array.isArray(calRes.history) && calRes.history.length > 0
@@ -182,18 +253,43 @@ export default function App() {
           normalizeScanRecord(item, map)
         );
         setScans(loadedScans);
-        setActiveScanId(loadedScans[0]?.scan_id ?? null);
-        setViewMode(loadedScans.length > 0 ? 'compare' : 'live_feed');
+        // Always start landing page in Ready-for-Scan standby mode
+        setActiveScanId(null);
+        setViewMode('live_feed');
         setBackendMode('live');
       } catch {
         if (cancelled) return;
         setSpecimens(SPECIMENS);
         setHealth(INITIAL_HEALTH);
-        setScale(INITIAL_SCALE_STATUS);
+        const storedHx = readStoredHx711Config();
+        if (storedHx) {
+          const merged = validateHx711Config({
+            dt_bcm: storedHx.dt_bcm ?? INITIAL_SCALE_STATUS.dt_bcm,
+            sck_bcm: storedHx.sck_bcm ?? INITIAL_SCALE_STATUS.sck_bcm,
+            polarity_inverted:
+              storedHx.polarity_inverted ?? Boolean(INITIAL_SCALE_STATUS.polarity_inverted),
+            rate_sps:
+              (storedHx.rate_sps ?? INITIAL_SCALE_STATUS.configured_rate_sps) === 80 ? 80 : 10,
+            channel: storedHx.channel ?? INITIAL_SCALE_STATUS.hx711_channel ?? 'A',
+            gain: storedHx.gain ?? INITIAL_SCALE_STATUS.hx711_gain ?? 128,
+          });
+          setScale({
+            ...INITIAL_SCALE_STATUS,
+            dt_bcm: merged.normalized.dt_bcm,
+            sck_bcm: merged.normalized.sck_bcm,
+            polarity_inverted: merged.normalized.polarity_inverted,
+            configured_rate_sps: merged.normalized.rate_sps,
+            hx711_channel: merged.normalized.channel,
+            hx711_gain: merged.normalized.gain,
+          });
+        } else {
+          setScale(INITIAL_SCALE_STATUS);
+        }
         setCalibrations(INITIAL_CALIBRATIONS);
         setScans(INITIAL_SCANS);
-        setActiveScanId(INITIAL_SCANS[0]?.scan_id ?? null);
-        setViewMode('compare');
+        setActiveScanId(null);
+        setViewMode('live_feed');
+        setPanPreset('disconnected');
         setBackendMode('preview');
       }
     }
@@ -333,50 +429,201 @@ export default function App() {
 
   const activeScan = resolveActiveScan(scans, activeScanId);
 
-  const handleSelectPanPreset = (preset: 'pyrite' | 'magnetite' | 'empty' | 'overload') => {
+  const activeCalFactor =
+    calibrations.find((c) => c.active)?.scale_factor_counts_per_g ?? 1017.229;
+
+  const handleSelectPanPreset = (preset: PanPreset) => {
     setPanPreset(preset);
     setTareMessage(null);
-    if (preset === 'pyrite') {
+
+    if (preset === 'disconnected') {
       setScale((prev) => ({
         ...prev,
-        connected: true,
-        reading_g: 142.35,
-        raw_counts: Math.round(prev.tare_offset_counts + 142.35 * 1017.229),
-        stability_status: 'stable',
+        connected: false,
+        reading_g: null,
+        raw_counts: null,
+        stability_status: 'disconnected',
+        spread_g: null,
+        stddev_g: null,
         overload_status: 'ok',
-        last_error: null,
+        last_error: 'No scale connected',
       }));
-    } else if (preset === 'magnetite') {
-      setScale((prev) => ({
-        ...prev,
-        connected: true,
-        reading_g: 218.6,
-        raw_counts: Math.round(prev.tare_offset_counts + 218.6 * 1017.229),
-        stability_status: 'stable',
-        overload_status: 'ok',
-        last_error: null,
-      }));
-    } else if (preset === 'empty') {
-      setScale((prev) => ({
-        ...prev,
-        connected: true,
-        reading_g: 0.0,
-        raw_counts: Math.round(prev.tare_offset_counts),
-        stability_status: 'stable',
-        overload_status: 'ok',
-        last_error: null,
-      }));
-    } else {
+      return;
+    }
+
+    if (preset === 'overload') {
       setScale((prev) => ({
         ...prev,
         connected: true,
         reading_g: null,
-        raw_counts: -650222,
+        raw_counts: 8388607,
         stability_status: 'overload',
+        spread_g: null,
+        stddev_g: null,
         overload_status: 'overload',
         last_error: 'Reading exceeds calibrated range.',
       }));
+      return;
     }
+
+    setScale((prev) => {
+      const inv = Boolean(prev.polarity_inverted);
+      let rawCounts = prev.tare_offset_counts;
+      if (preset === 'pyrite') {
+        rawCounts = Math.round(prev.tare_offset_counts + 142.35 * activeCalFactor);
+      } else if (preset === 'magnetite') {
+        rawCounts = Math.round(prev.tare_offset_counts + 218.6 * activeCalFactor);
+      } else if (preset === 'reversed_wires') {
+        // Simulates physically swapped A+ / A- wires (-delta in ADC counts)
+        rawCounts = Math.round(prev.tare_offset_counts - 142.35 * activeCalFactor);
+      } else {
+        rawCounts = Math.round(prev.tare_offset_counts);
+      }
+      const computedMass = computeMassFromCounts(
+        rawCounts,
+        prev.tare_offset_counts,
+        activeCalFactor,
+        inv
+      );
+      return {
+        ...prev,
+        connected: true,
+        reading_g: computedMass,
+        raw_counts: rawCounts,
+        stability_status: 'stable',
+        spread_g: 0.045,
+        stddev_g: 0.018,
+        tare_valid: true,
+        overload_status: 'ok',
+        last_error: null,
+      };
+    });
+  };
+
+  const handleSaveHx711Config = async (
+    config: Hx711ConfigInput
+  ): Promise<{ ok: boolean; message: string }> => {
+    const check = validateHx711Config(config);
+    if (!check.valid) {
+      return { ok: false, message: check.errors.join(' ') };
+    }
+    const norm = check.normalized;
+
+    if (backendMode === 'live') {
+      try {
+        const updated = await api.configureScale(norm);
+        setScale((prev) => normalizeScaleStatus(updated, prev));
+        writeStoredHx711Config(norm);
+        return {
+          ok: true,
+          message: `Applied HX711 config on Pi (DT=BCM ${norm.dt_bcm}, SCK=BCM ${norm.sck_bcm}, ${norm.polarity_inverted ? 'Polarity Inverted' : 'Polarity Normal'}).`,
+        };
+      } catch (err) {
+        // If Pi backend doesn't yet expose /api/scale/config, apply software polarity locally and inform operator
+        if (err instanceof ApiError && (err.status === 404 || err.status === 405)) {
+          writeStoredHx711Config(norm);
+          setScale((prev) => {
+            const nextReading =
+              prev.connected && prev.raw_counts !== null
+                ? computeMassFromCounts(
+                    prev.raw_counts,
+                    prev.tare_offset_counts,
+                    activeCalFactor,
+                    norm.polarity_inverted
+                  )
+                : prev.reading_g;
+            return {
+              ...prev,
+              dt_bcm: norm.dt_bcm,
+              sck_bcm: norm.sck_bcm,
+              polarity_inverted: norm.polarity_inverted,
+              configured_rate_sps: norm.rate_sps,
+              hx711_channel: norm.channel,
+              hx711_gain: norm.gain,
+              reading_g: nextReading,
+            };
+          });
+          return {
+            ok: true,
+            message: `Saved software polarity (${norm.polarity_inverted ? 'Inverted A+/A-' : 'Normal'}) locally. Update Pi daemon /api/scale/config to rebind physical BCM pins ${norm.dt_bcm}/${norm.sck_bcm} at runtime.`,
+          };
+        }
+        return {
+          ok: false,
+          message: err instanceof ApiError ? err.detail : 'Failed to apply HX711 configuration.',
+        };
+      }
+    }
+
+    writeStoredHx711Config(norm);
+    setScale((prev) => {
+      const nextReading =
+        prev.connected && prev.raw_counts !== null
+          ? computeMassFromCounts(
+              prev.raw_counts,
+              prev.tare_offset_counts,
+              activeCalFactor,
+              norm.polarity_inverted
+            )
+          : null;
+      return {
+        ...prev,
+        dt_bcm: norm.dt_bcm,
+        sck_bcm: norm.sck_bcm,
+        polarity_inverted: norm.polarity_inverted,
+        configured_rate_sps: norm.rate_sps,
+        hx711_channel: norm.channel,
+        hx711_gain: norm.gain,
+        reading_g: nextReading,
+      };
+    });
+
+    return {
+      ok: true,
+      message: `Applied HX711 config: DT=BCM ${norm.dt_bcm}, SCK=BCM ${norm.sck_bcm}, ${norm.rate_sps} SPS, Ch ${norm.channel} (${norm.gain}x), ${norm.polarity_inverted ? 'A+/A- Polarity Inverted (-1)' : 'Polarity Normal (+1)'}.`,
+    };
+  };
+
+  const handleTogglePolarity = () => {
+    void handleSaveHx711Config({
+      dt_bcm: scale.dt_bcm,
+      sck_bcm: scale.sck_bcm,
+      polarity_inverted: !Boolean(scale.polarity_inverted),
+      rate_sps: scale.configured_rate_sps === 80 ? 80 : 10,
+      channel: scale.hx711_channel ?? 'A',
+      gain: scale.hx711_gain ?? 128,
+    });
+  };
+
+  const handleTestHardware = async (): Promise<{ ok: boolean; message: string }> => {
+    if (backendMode === 'live') {
+      try {
+        const [freshHealth, freshScale] = await Promise.all([
+          api.getHealth(3000),
+          api.getScaleStatus(),
+        ]);
+        const normHealth = normalizeHealthPayload(freshHealth);
+        const normScale = normalizeScaleStatus(freshScale, scale);
+        setHealth(normHealth);
+        setScale(normScale);
+        return {
+          ok: normScale.connected && normHealth.camera.ready,
+          message: `Live probe complete: Camera ${normHealth.camera.ready ? 'Ready' : 'Fault'} · Scale ${normScale.connected ? 'Connected' : 'No scale connected'}.`,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof ApiError ? err.detail : 'Failed to probe Pi hardware endpoints.',
+        };
+      }
+    }
+
+    return {
+      ok: scale.connected,
+      message: scale.connected
+        ? `Preview diagnostic check complete: Scale connected on BCM ${scale.dt_bcm}/${scale.sck_bcm}.`
+        : 'Preview diagnostic check complete: No scale connected (use Preview pan sample or connect Pi backend).',
+    };
   };
 
   const handleTare = async (confirm: boolean, allowPanShift = false) => {
@@ -415,8 +662,8 @@ export default function App() {
     setActionError(null);
   };
 
-  const handleCapture = async () => {
-    if (isCapturing) return;
+  const runCapturePipeline = async (navigateToLive: boolean): Promise<ScanRecord | null> => {
+    if (isCapturing) return null;
     setIsCapturing(true);
     setTareMessage(null);
     setActionError(null);
@@ -426,90 +673,130 @@ export default function App() {
         const created = await api.captureScan();
         upsertScan(created, true);
         setViewMode('compare');
-        setActiveTab('live');
+        if (navigateToLive) setActiveTab('live');
+        else setLastTestCapture(normalizeScanRecord(created, specimensByIdRef.current));
+        return created;
       } catch (err) {
         setActionError(err instanceof ApiError ? err.detail : 'Pi camera capture failed.');
+        return null;
       } finally {
         setIsCapturing(false);
       }
-      return;
     }
 
-    setTimeout(() => {
-      const nowIso = new Date().toISOString();
-      const id = `scan-${Date.now()}`;
-      const isMagnetite = panPreset === 'magnetite';
-      const isEmpty = panPreset === 'empty';
-      const massAvailable = scale.stability_status === 'stable' && scale.reading_g !== null;
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const nowIso = new Date().toISOString();
+        const id = `scan-${Date.now()}`;
+        const isMagnetite = panPreset === 'magnetite';
+        const massAvailable =
+          scale.connected && scale.stability_status === 'stable' && scale.reading_g !== null;
 
-      const newScan: ScanRecord = isEmpty
-        ? {
-            ...INITIAL_SCANS[0],
-            scan_id: id,
-            idempotency_key: `key-${id}`,
-            created_at: nowIso,
-            source: 'pi-camera',
-            decision_status: 'rejected_framing',
-            rejection_reason: 'No specimen detected on capture plate — place specimen inside the center guide.',
-            predicted_class_id: null,
-            predicted_name: null,
-            top1_score: null,
-            runner_up_class_id: null,
-            runner_up_name: null,
-            runner_up_score: null,
-            top_candidates: [],
-            captured_image_url: null,
-            thumbnail_url: null,
-            reference_image_url: null,
-            quality: { blur_score: 12.1, exposure_status: 'ok', framing_status: 'empty_frame' },
-            user_verification: { status: 'unverified', corrected_specimen_id: null, verified_at: null, notes: null },
-            mass: {
-              value_g: scale.reading_g,
-              status: 'stable',
-              source: 'hx711',
-              measured_at: nowIso,
-              snapshot_age_ms: 9.8,
-              raw_mean: scale.raw_counts,
-              raw_stddev: 21.4,
-              sample_count: 10,
-              stability_metric: 0.021,
-              tare_offset_counts: scale.tare_offset_counts,
-              calibration_id: scale.calibration_id,
-              calibration_version: scale.calibration_version,
-              unit: 'g',
-            },
-          }
-        : {
-            ...(isMagnetite ? INITIAL_SCANS[1] : INITIAL_SCANS[0]),
-            scan_id: id,
-            idempotency_key: `key-${id}`,
-            created_at: nowIso,
-            source: 'pi-camera',
-            user_verification: { status: 'unverified', corrected_specimen_id: null, verified_at: null, notes: null },
-            mass: {
-              value_g: massAvailable ? scale.reading_g : null,
-              status: massAvailable ? 'stable' : scale.stability_status,
-              source: 'hx711',
-              measured_at: massAvailable ? nowIso : null,
-              snapshot_age_ms: massAvailable ? 11.4 : null,
-              raw_mean: scale.raw_counts,
-              raw_stddev: 28.0,
-              sample_count: scale.sample_count,
-              stability_metric: scale.stddev_g,
-              tare_offset_counts: scale.tare_offset_counts,
-              calibration_id: scale.calibration_id,
-              calibration_version: scale.calibration_version,
-              unit: 'g',
-            },
-          };
+        const newScan: ScanRecord =
+          panPreset === 'empty'
+            ? {
+                ...INITIAL_SCANS[0],
+                scan_id: id,
+                idempotency_key: `key-${id}`,
+                created_at: nowIso,
+                source: 'pi-camera',
+                decision_status: 'rejected_framing',
+                rejection_reason:
+                  'No specimen detected on capture plate — place specimen inside the center guide.',
+                predicted_class_id: null,
+                predicted_name: null,
+                top1_score: null,
+                runner_up_class_id: null,
+                runner_up_name: null,
+                runner_up_score: null,
+                top_candidates: [],
+                captured_image_url: null,
+                thumbnail_url: null,
+                reference_image_url: null,
+                quality: { blur_score: 12.1, exposure_status: 'ok', framing_status: 'empty_frame' },
+                user_verification: {
+                  status: 'unverified',
+                  corrected_specimen_id: null,
+                  verified_at: null,
+                  notes: null,
+                },
+                mass: {
+                  value_g: scale.reading_g,
+                  status: 'stable',
+                  source: 'hx711',
+                  measured_at: nowIso,
+                  snapshot_age_ms: 9.8,
+                  raw_mean: scale.raw_counts,
+                  raw_stddev: 21.4,
+                  sample_count: 10,
+                  stability_metric: 0.021,
+                  tare_offset_counts: scale.tare_offset_counts,
+                  calibration_id: scale.calibration_id,
+                  calibration_version: scale.calibration_version,
+                  unit: 'g',
+                },
+              }
+            : {
+                ...(isMagnetite ? INITIAL_SCANS[1] : INITIAL_SCANS[0]),
+                scan_id: id,
+                idempotency_key: `key-${id}`,
+                created_at: nowIso,
+                source: 'pi-camera',
+                user_verification: {
+                  status: 'unverified',
+                  corrected_specimen_id: null,
+                  verified_at: null,
+                  notes: null,
+                },
+                mass: {
+                  value_g: massAvailable ? scale.reading_g : null,
+                  status: !scale.connected
+                    ? 'disconnected'
+                    : massAvailable
+                      ? 'stable'
+                      : scale.stability_status,
+                  source: scale.connected ? 'hx711' : 'not_applicable',
+                  measured_at: massAvailable ? nowIso : null,
+                  snapshot_age_ms: massAvailable ? 11.4 : null,
+                  raw_mean: scale.raw_counts,
+                  raw_stddev: scale.connected ? 28.0 : null,
+                  sample_count: scale.connected ? scale.sample_count : null,
+                  stability_metric: scale.stddev_g,
+                  tare_offset_counts: scale.tare_offset_counts,
+                  calibration_id: scale.calibration_id,
+                  calibration_version: scale.calibration_version,
+                  unit: 'g',
+                },
+              };
 
-      setScans((prev) => [newScan, ...prev]);
-      setActiveScanId(id);
-      setViewMode('compare');
-      setActiveTab('live');
-      setIsCapturing(false);
-    }, 280);
+        setScans((prev) => [newScan, ...prev]);
+        if (navigateToLive) {
+          setActiveScanId(id);
+          setViewMode('compare');
+          setActiveTab('live');
+        } else {
+          setLastTestCapture(newScan);
+        }
+        setIsCapturing(false);
+        resolve(newScan);
+      }, 280);
+    });
   };
+
+  const handleCapture = () => {
+    if (cameraSource === 'device_camera') {
+      if (viewMode !== 'live_feed') {
+        setViewMode('live_feed');
+        return;
+      }
+      if (deviceCaptureHandlerRef.current) {
+        deviceCaptureHandlerRef.current();
+        return;
+      }
+    }
+    return runCapturePipeline(true);
+  };
+  const handleDiagnosticCapture = () => runCapturePipeline(false);
 
   const handleVerify = async (
     scanId: string,
@@ -545,13 +832,19 @@ export default function App() {
     );
   };
 
-  const handleUploadFile = async (file: File) => {
+  const handleUploadFile = async (
+    file: File,
+    captureSource: 'browser-upload' | 'device-camera' = 'browser-upload'
+  ) => {
     setActionError(null);
+    const preparedFile = await prepareCameraImageFile(file, 1296, 0.9);
     if (backendMode === 'live') {
       setIsCapturing(true);
       try {
-        const created = await api.uploadTestImage(file);
-        upsertScan(created, true);
+        const created = await api.uploadTestImage(preparedFile);
+        const tagged: ScanRecord =
+          captureSource === 'device-camera' ? { ...created, source: 'device-camera' } : created;
+        upsertScan(tagged, true);
         setViewMode('compare');
         setActiveTab('live');
       } catch (err) {
@@ -562,15 +855,22 @@ export default function App() {
       return;
     }
 
-    const objectUrl = URL.createObjectURL(file);
-    const id = `upload-file-${Date.now()}`;
+    const objectUrl = URL.createObjectURL(preparedFile);
+    const id = `${captureSource === 'device-camera' ? 'device-cam' : 'upload-file'}-${Date.now()}`;
     const sp = SPECIMENS_BY_ID.quartz;
+    const attachScaleMass =
+      captureSource === 'device-camera' &&
+      scale.connected &&
+      scale.stability_status === 'stable' &&
+      scale.reading_g !== null;
+    const nowIso = new Date().toISOString();
+
     const record: ScanRecord = {
       ...INITIAL_SCANS[0],
       scan_id: id,
       idempotency_key: id,
-      created_at: new Date().toISOString(),
-      source: 'browser-upload',
+      created_at: nowIso,
+      source: captureSource,
       decision_status: 'verification_required',
       predicted_class_id: sp.id,
       predicted_name: sp.name,
@@ -590,23 +890,42 @@ export default function App() {
         status: 'unverified',
         corrected_specimen_id: null,
         verified_at: null,
-        notes: `Uploaded file: ${file.name}`,
+        notes:
+          captureSource === 'device-camera'
+            ? `Phone/Tablet camera capture (${file.name})`
+            : `Uploaded file: ${file.name}`,
       },
-      mass: {
-        value_g: null,
-        status: 'not_applicable',
-        source: 'not_applicable',
-        measured_at: null,
-        snapshot_age_ms: null,
-        raw_mean: null,
-        raw_stddev: null,
-        sample_count: null,
-        stability_metric: null,
-        tare_offset_counts: null,
-        calibration_id: null,
-        calibration_version: null,
-        unit: 'g',
-      },
+      mass: attachScaleMass
+        ? {
+            value_g: scale.reading_g,
+            status: 'stable',
+            source: 'hx711',
+            measured_at: nowIso,
+            snapshot_age_ms: 14.2,
+            raw_mean: scale.raw_counts,
+            raw_stddev: scale.stddev_g,
+            sample_count: scale.sample_count,
+            stability_metric: scale.stddev_g,
+            tare_offset_counts: scale.tare_offset_counts,
+            calibration_id: scale.calibration_id,
+            calibration_version: scale.calibration_version,
+            unit: 'g',
+          }
+        : {
+            value_g: null,
+            status: 'not_applicable',
+            source: 'not_applicable',
+            measured_at: null,
+            snapshot_age_ms: null,
+            raw_mean: null,
+            raw_stddev: null,
+            sample_count: null,
+            stability_metric: null,
+            tare_offset_counts: null,
+            calibration_id: null,
+            calibration_version: null,
+            unit: 'g',
+          },
     };
     setScans((prev) => [record, ...prev]);
     setActiveScanId(id);
@@ -642,9 +961,22 @@ export default function App() {
       }
     }
 
-    if (!scale.connected || scale.stability_status !== 'stable') {
-      return { ok: false, message: 'Scale must be connected and stable before calibrating.' };
+    const calc = computeCalibrationFactor({
+      connected: scale.connected,
+      stabilityStatus: scale.stability_status,
+      rawCounts: scale.raw_counts,
+      tareOffsetCounts: scale.tare_offset_counts,
+      knownMassG,
+      polarityInverted: Boolean(scale.polarity_inverted),
+    });
+    if (!calc.ok || !calc.scaleFactorCountsPerG) {
+      return {
+        ok: false,
+        message: calc.message,
+        reversedPolarityDetected: calc.reversedPolarityDetected,
+      };
     }
+
     const nextVersion = (calibrations[0]?.version ?? 1) + 1;
     const newCal: ScaleCalibrationRecord = {
       id: `cal-v${nextVersion}-${Date.now()}`,
@@ -653,11 +985,11 @@ export default function App() {
       active: true,
       operator_note: note.trim() || `Reference mass ${knownMassG.toFixed(1)} g`,
       load_cell_capacity_g: 1000,
-      hx711_channel: 'A',
-      hx711_gain: 128,
-      hx711_rate_sps: 10,
+      hx711_channel: scale.hx711_channel ?? 'A',
+      hx711_gain: scale.hx711_gain ?? 128,
+      hx711_rate_sps: scale.configured_rate_sps,
       zero_offset_counts: scale.tare_offset_counts,
-      scale_factor_counts_per_g: 1017.229,
+      scale_factor_counts_per_g: calc.scaleFactorCountsPerG,
       calibration_method: 'two_point_zero_plus_known_mass',
       repeatability_g: scale.stddev_g,
     };
@@ -667,8 +999,12 @@ export default function App() {
       calibration_id: newCal.id,
       calibration_version: nextVersion,
       calibration_valid: true,
+      reading_g: Number(knownMassG.toFixed(2)),
     }));
-    return { ok: true, message: `Saved calibration v${nextVersion} (previous calibrations preserved).` };
+    return {
+      ok: true,
+      message: `Saved calibration v${nextVersion} (${calc.scaleFactorCountsPerG.toFixed(3)} counts/g · previous calibrations preserved).`,
+    };
   };
 
   const handleDeleteScan = async (scanId: string) => {
@@ -786,7 +1122,9 @@ export default function App() {
               tareMessage={tareMessage}
               panPreset={panPreset}
               viewMode={viewMode}
+              cameraSource={cameraSource}
               onChangeViewMode={setViewMode}
+              onChangeCameraSource={setCameraSource}
               onSelectPanPreset={handleSelectPanPreset}
               onSelectScan={(scanId) => {
                 setActiveScanId(scanId);
@@ -794,8 +1132,13 @@ export default function App() {
               }}
               onDismissTareMessage={() => setTareMessage(null)}
               onCapture={() => void handleCapture()}
+              onCaptureDeviceFile={(file) => void handleUploadFile(file, 'device-camera')}
+              onRegisterCaptureHandler={(fn) => {
+                deviceCaptureHandlerRef.current = fn;
+              }}
               onNewScan={handleNewScan}
               onTare={(confirm, allowPanShift) => void handleTare(confirm, allowPanShift)}
+              onTogglePolarity={handleTogglePolarity}
               onVerify={(scanId, status, correctedId, notes) =>
                 void handleVerify(scanId, status, correctedId, notes)
               }
@@ -828,13 +1171,24 @@ export default function App() {
 
           {activeTab === 'setup' && (
             <SetupDiagnosticsView
+              backendMode={backendMode}
               health={setupHealth}
               scale={scale}
               calibrations={calibrations}
               isCapturing={isCapturing}
-              onTestCapture={handleCapture}
+              tareMessage={tareMessage}
+              lastTestCapture={lastTestCapture}
+              onDismissTareMessage={() => setTareMessage(null)}
+              onTestCapture={handleDiagnosticCapture}
+              onOpenScan={(scanId) => {
+                setActiveScanId(scanId);
+                setViewMode('compare');
+                setActiveTab('live');
+              }}
               onTare={handleTare}
               onCalibrate={handleCalibrate}
+              onSaveHx711Config={handleSaveHx711Config}
+              onTestHardware={handleTestHardware}
               onRunBenchmark={isLiveBackend ? () => api.runBenchmark(20) : undefined}
               onCreateBackup={isLiveBackend ? () => api.createBackup() : undefined}
             />
@@ -847,7 +1201,8 @@ export default function App() {
       <TestSpecimenModal
         open={testModalOpen}
         onClose={() => setTestModalOpen(false)}
-        onUploadFile={(file) => void handleUploadFile(file)}
+        onUploadFile={(file) => void handleUploadFile(file, 'browser-upload')}
+        onCaptureDeviceFile={(file) => void handleUploadFile(file, 'device-camera')}
       />
     </div>
   );

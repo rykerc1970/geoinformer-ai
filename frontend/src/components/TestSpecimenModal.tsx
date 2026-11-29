@@ -1,19 +1,22 @@
-import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react';
-import { Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { Smartphone, Upload, X } from 'lucide-react';
 
 interface TestSpecimenModalProps {
   open: boolean;
   onClose: () => void;
   onUploadFile: (file: File) => void;
+  onCaptureDeviceFile?: (file: File) => void;
 }
 
 export function TestSpecimenModal({
   open,
   onClose,
   onUploadFile,
+  onCaptureDeviceFile,
 }: TestSpecimenModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -26,10 +29,10 @@ export function TestSpecimenModal({
 
   if (!open) return null;
 
-  const processFile = (file: File | undefined) => {
+  const processFile = (file: File | undefined, fromCamera = false) => {
     if (!file) return;
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    if (!allowed.includes(file.type)) {
+    if (file.type && !allowed.includes(file.type)) {
       setError('Unsupported file format. Choose JPEG, PNG, or WebP.');
       return;
     }
@@ -38,12 +41,20 @@ export function TestSpecimenModal({
       return;
     }
     setError(null);
-    onUploadFile(file);
+    if (fromCamera && onCaptureDeviceFile) {
+      onCaptureDeviceFile(file);
+    } else {
+      onUploadFile(file);
+    }
     onClose();
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    processFile(e.target.files?.[0]);
+    processFile(e.target.files?.[0], false);
+  };
+
+  const handleCameraChange = (e: ChangeEvent<HTMLInputElement>) => {
+    processFile(e.target.files?.[0], true);
   };
 
   const handleDrop = (e: DragEvent<HTMLLabelElement>) => {
@@ -105,6 +116,26 @@ export function TestSpecimenModal({
             </span>
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={handleFileChange} />
           </label>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="btn btn-md btn-primary flex-1"
+            >
+              <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Take Photo with Phone / Tablet Camera</span>
+            </button>
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleCameraChange}
+              className="sr-only"
+              aria-label="Take photo with phone or tablet camera"
+            />
+          </div>
 
           {error && <p className="text-rose-700 dark:text-rose-400 font-semibold">{error}</p>}
         </div>

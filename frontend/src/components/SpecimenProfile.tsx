@@ -39,20 +39,33 @@ export function SpecimenProfile({
       <section aria-label="Specimen scientific profile" className={wrapperClass}>
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <div>
-            <p className="text-xs text-[var(--text-muted)]">Station Standby</p>
+            <p className="text-xs text-[var(--text-muted)]">Classroom Bench Protocol</p>
             <h2 className="text-base font-bold text-[var(--text-primary)] mt-0.5">
-              Ready for Next Specimen Scan
+              Pre-Capture Workflow (16 Supported Classes)
             </h2>
           </div>
-          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-            ● Stage cleared
-          </span>
+          <span className="text-xs font-mono text-[var(--text-muted)]">Open-set floor 35%</span>
         </div>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          The active inspection stage is clear and all previous captures remain saved in the History ledger. Place the
-          next rock or mineral inside the center guide ring, confirm a stable scale reading, and press{' '}
-          <span className="font-semibold text-[var(--text-primary)]">Capture Specimen</span>.
-        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="panel-well p-3.5 space-y-1">
+            <div className="font-semibold text-[var(--text-primary)]">1. Verify Scale & Tare</div>
+            <p className="text-[var(--text-secondary)] leading-relaxed">
+              Ensure the HX711 pan reads 0.00 g empty (or proceed in image-only mode when no scale is connected).
+            </p>
+          </div>
+          <div className="panel-well p-3.5 space-y-1">
+            <div className="font-semibold text-[var(--text-primary)]">2. Center Specimen</div>
+            <p className="text-[var(--text-secondary)] leading-relaxed">
+              Place the rock inside the amber framing guide under even lighting and press Capture Specimen.
+            </p>
+          </div>
+          <div className="panel-well p-3.5 space-y-1">
+            <div className="font-semibold text-[var(--text-primary)]">3. Verify Physically</div>
+            <p className="text-[var(--text-secondary)] leading-relaxed">
+              Confirm or correct predictions using streak plate, Mohs scratch, magnet pull, and lookalike notes.
+            </p>
+          </div>
+        </div>
       </section>
     );
   }

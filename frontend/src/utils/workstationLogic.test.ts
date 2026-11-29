@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  assessDeviceCameraSupport,
+  buildDeviceCameraConstraints,
   buildRetrainManifestCsv,
   buildScanImageFilename,
   buildScansCsv,
+  computeCalibrationFactor,
+  computeMassFromCounts,
+  computeScaledCaptureDimensions,
+  detectReversedWiring,
   evaluateScaleTare,
   filterAndSortScans,
   formatMassReadout,
+  formatScanSourceLabel,
   isRetrainCandidate,
   normalizeHealthPayload,
   normalizeScaleStatus,
@@ -14,9 +21,11 @@ import {
   resolveActiveScan,
   resolveDisplayedSpecimen,
   resolveRetrainTargetClass,
+  runComponentDiagnostics,
   selectRetrainCandidates,
   selectScansForExport,
   shouldShowReferenceImage,
+  validateHx711Config,
 } from './workstationLogic';
 import type { HealthPayload, ScaleStatus, ScanRecord, Specimen } from '../types';
 
@@ -101,10 +110,13 @@ test('shouldShowReferenceImage hides reference for unknown or rejected scans', (
   assert.equal(shouldShowReferenceImage('rejected_exposure'), false);
 });
 
-test('formatMassReadout never converts null/invalid mass to zero', () => {
+test('formatMassReadout reports No scale connected when disconnected and never converts null/invalid mass to zero', () => {
   assert.equal(formatMassReadout(null, 'not_applicable').primary, 'Not applicable');
-  assert.equal(formatMassReadout(null, 'overload').primary, 'Mass unavailable');
-  assert.equal(formatMassReadout(0, 'stable').primary, '0.00 g');
+  assert.equal(formatMassReadout(142.35, 'stable', false).primary, 'No scale connected');
+  assert.equal(formatMassReadout(null, 'disconnected', false).primary, 'No scale connected');
+  assert.equal(formatMassReadout(null, 'overload', true).primary, 'Scale overload');
+  assert.equal(formatMassReadout(null, 'needs_tare', true).primary, 'Needs tare');
+  assert.equal(formatMassReadout(0, 'stable', true).primary, '0.00 g');
 });
 
 test('buildScansCsv preserves empty sample_mass_g when null and references bundled image', () => {
@@ -358,4 +370,225 @@ test('normalizeScaleStatus preserves missing fields during partial SSE updates',
   assert.equal(nested.reading_g, 0);
   assert.equal(nested.stability_status, 'unstable');
   assert.equal(nested.tare_offset_counts, 653548.9);
+
+  // Disconnected payload must force stability_status=disconnected and null out stale reading
+  const disconnected = normalizeScaleStatus({ connected: false, reading_g: 142.35, stability_status: 'stable' }, base);
+  assert.equal(disconnected.connected, false);
+  assert.equal(disconnected.stability_status, 'disconnected');
+  assert.equal(disconnected.reading_g, null);
+  assert.equal(disconnected.raw_counts, null);
+});
+
+test('computeMassFromCounts and detectReversedWiring handle A+/A- polarity inversion', () => {
+  const tare = 653548.9;
+  const factor = 1017.229;
+  // Reversed A+ / A- causes raw counts to drop under weight
+  const reversedRaw = tare - 142.35 * factor;
+  const unfixedMass = computeMassFromCounts(reversedRaw, tare, factor, false);
+  assert.equal(unfixedMass, -142.35);
+  assert.equal(
+    detectReversedWiring({ connected: true, reading_g: unfixedMass, stability_status: 'stable' }),
+    true
+  );
+
+  // Enabling software polarity inversion restores positive mass
+  const fixedMass = computeMassFromCounts(reversedRaw, tare, factor, true);
+  assert.equal(fixedMass, 142.35);
+  assert.equal(
+    detectReversedWiring({ connected: true, reading_g: fixedMass, stability_status: 'stable' }),
+    false
+  );
+});
+
+test('computeCalibrationFactor computes real counts/g and flags reversed A+/A- wiring', () => {
+  const tare = 653548.9;
+  const expectedFactor = 1017.229;
+  const rawNormal = tare + 350 * expectedFactor;
+  const okRes = computeCalibrationFactor({
+    connected: true,
+    stabilityStatus: 'stable',
+    rawCounts: rawNormal,
+    tareOffsetCounts: tare,
+    knownMassG: 350,
+    polarityInverted: false,
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.scaleFactorCountsPerG, 1017.229);
+
+  // Reversed wires without polarity_inverted -> rejected with actionable message
+  const rawReversed = tare - 350 * expectedFactor;
+  const revFail = computeCalibrationFactor({
+    connected: true,
+    stabilityStatus: 'stable',
+    rawCounts: rawReversed,
+    tareOffsetCounts: tare,
+    knownMassG: 350,
+    polarityInverted: false,
+  });
+  assert.equal(revFail.ok, false);
+  assert.equal(revFail.reversedPolarityDetected, true);
+
+  // With polarityInverted=true -> succeeds cleanly
+  const revFixed = computeCalibrationFactor({
+    connected: true,
+    stabilityStatus: 'stable',
+    rawCounts: rawReversed,
+    tareOffsetCounts: tare,
+    knownMassG: 350,
+    polarityInverted: true,
+  });
+  assert.equal(revFixed.ok, true);
+  assert.equal(revFixed.scaleFactorCountsPerG, 1017.229);
+});
+
+test('validateHx711Config rejects duplicate DT/SCK pins and enforces channel B gain 32', () => {
+  const dup = validateHx711Config({
+    dt_bcm: 22,
+    sck_bcm: 22,
+    polarity_inverted: false,
+    rate_sps: 10,
+    channel: 'A',
+    gain: 128,
+  });
+  assert.equal(dup.valid, false);
+  assert.ok(dup.errors[0].includes('cannot share'));
+
+  const chB = validateHx711Config({
+    dt_bcm: 5,
+    sck_bcm: 6,
+    polarity_inverted: true,
+    rate_sps: 80,
+    channel: 'B',
+    gain: 128,
+  });
+  assert.equal(chB.valid, true);
+  assert.equal(chB.normalized.gain, 32);
+  assert.equal(chB.normalized.dt_bcm, 5);
+  assert.equal(chB.normalized.sck_bcm, 6);
+  assert.equal(chB.normalized.polarity_inverted, true);
+});
+
+test('runComponentDiagnostics detects disconnected scale, reversed wiring, and camera errors', () => {
+  const baseHealth: HealthPayload = {
+    status: 'ok',
+    app_name: 'GeoInformer AI',
+    offline_only: true,
+    host: {
+      hostname: 'pi',
+      os: 'Linux',
+      arch: 'aarch64',
+      python_version: '3.13.5',
+      uptime_seconds: 100,
+      cpu_temp_c: 45,
+      throttled_raw: 'throttled=0x0',
+      process_rss_mb: 110,
+      system_total_mb: 904,
+      system_available_mb: 600,
+    },
+    camera: { detected: true, ready: true, model: 'OV5647', resolution: [1296, 972], error: null },
+    model: {
+      model_version: 'v1.0.0',
+      architecture: 'MobileNetV2',
+      preprocessing_version: 'pp-v1',
+      calibration_version: 'cal-v1',
+      runtime_backend: 'ai_edge_litert',
+      runtime_version: '2.4.0',
+      num_threads: 2,
+      num_classes: 16,
+    },
+    storage: { data_root: '/var/lib/geopi', total_gb: 28, free_gb: 22, used_percent: 20, low_space_warning: false },
+    database: {
+      total_scans: 2,
+      recent_failure_count: 0,
+      p50_ms: 100,
+      p95_ms: 110,
+      max_ms: 120,
+      sqlite_wal_mode: 'wal',
+      sqlite_integrity: 'ok',
+    },
+  };
+
+  const baseScale: ScaleStatus = {
+    connected: false,
+    reading_g: null,
+    raw_counts: null,
+    stability_status: 'disconnected',
+    sample_count: 10,
+    spread_g: null,
+    stddev_g: null,
+    last_sample_at: '2026-11-29T06:00:00Z',
+    tare_valid: false,
+    tare_offset_counts: 653548.9,
+    calibration_valid: true,
+    calibration_version: 1,
+    calibration_id: 'cal-1',
+    overload_status: 'ok',
+    configured_rate_sps: 10,
+    dt_bcm: 22,
+    sck_bcm: 23,
+    polarity_inverted: false,
+    hx711_channel: 'A',
+    hx711_gain: 128,
+    last_error: 'No scale connected',
+  };
+
+  const diagDisconnected = runComponentDiagnostics({
+    backendMode: 'live',
+    health: baseHealth,
+    scale: baseScale,
+  });
+  const scaleRow = diagDisconnected.find((d) => d.id === 'hx711_scale');
+  assert.equal(scaleRow?.status, 'fail');
+  assert.equal(scaleRow?.summary, 'No scale connected');
+
+  const diagReversed = runComponentDiagnostics({
+    backendMode: 'live',
+    health: baseHealth,
+    scale: {
+      ...baseScale,
+      connected: true,
+      stability_status: 'stable',
+      reading_g: -142.35,
+      raw_counts: 508747,
+      tare_valid: true,
+    },
+  });
+  const revRow = diagReversed.find((d) => d.id === 'hx711_scale');
+  assert.equal(revRow?.status, 'warn');
+  assert.equal(revRow?.actionKey, 'invert_polarity');
+});
+
+test('assessDeviceCameraSupport handles secure/insecure contexts and builds constraints cleanly', () => {
+  const lanHttp = assessDeviceCameraSupport({ isSecureContext: false, hasMediaDevices: true });
+  assert.equal(lanHttp.liveStreamSupported, false);
+  assert.equal(lanHttp.nativeCaptureAvailable, true);
+  assert.ok(lanHttp.reason.includes('HTTPS or localhost'));
+
+  const secureBrowser = assessDeviceCameraSupport({ isSecureContext: true, hasMediaDevices: true });
+  assert.equal(secureBrowser.liveStreamSupported, true);
+  assert.equal(secureBrowser.nativeCaptureAvailable, true);
+
+  const rearConstraints = buildDeviceCameraConstraints('environment');
+  assert.equal(rearConstraints.audio, false);
+  assert.deepEqual((rearConstraints.video as MediaTrackConstraints).facingMode, {
+    ideal: 'environment',
+  });
+
+  const explicitLens = buildDeviceCameraConstraints('environment', 'cam-rear-ultra');
+  assert.deepEqual((explicitLens.video as MediaTrackConstraints).deviceId, {
+    exact: 'cam-rear-ultra',
+  });
+
+  assert.deepEqual(computeScaledCaptureDimensions(4032, 3024, 1296), {
+    width: 1296,
+    height: 972,
+  });
+  assert.deepEqual(computeScaledCaptureDimensions(800, 600, 1296), {
+    width: 800,
+    height: 600,
+  });
+
+  assert.equal(formatScanSourceLabel('device-camera', false), 'Phone / Tablet Camera');
+  assert.equal(formatScanSourceLabel('device-camera', true), 'Phone/Tablet Cam');
+  assert.equal(formatScanSourceLabel('pi-camera', true), 'Pi Cam');
 });

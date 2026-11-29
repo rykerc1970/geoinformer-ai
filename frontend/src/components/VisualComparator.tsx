@@ -1,20 +1,46 @@
-import { useEffect, useState, type MouseEvent, type WheelEvent } from 'react';
-import { Camera, Maximize2, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
-import type { ScanRecord } from '../types';
-import type { DisplayedSpecimenResolution } from '../utils/workstationLogic';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type MouseEvent, type WheelEvent } from 'react';
+import {
+  Camera,
+  Flashlight,
+  Maximize2,
+  RefreshCw,
+  RotateCcw,
+  Smartphone,
+  SwitchCamera,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import type { CameraSource, DeviceCameraFacing, PanPreset, ScanRecord } from '../types';
+import { captureVideoFrameToFile } from '../utils/cameraCapture';
+import {
+  assessDeviceCameraSupport,
+  buildDeviceCameraConstraints,
+  formatScanSourceLabel,
+  type DisplayedSpecimenResolution,
+} from '../utils/workstationLogic';
 
 interface VisualComparatorProps {
   scan: ScanRecord | null;
   resolved: DisplayedSpecimenResolution;
-  panPreset: 'pyrite' | 'magnetite' | 'empty' | 'overload';
+  panPreset: PanPreset;
   viewMode: 'compare' | 'live_feed';
   onChangeViewMode: (mode: 'compare' | 'live_feed') => void;
+  cameraSource?: CameraSource;
+  onChangeCameraSource?: (source: CameraSource) => void;
+  onCaptureDeviceFile?: (file: File) => void;
+  onRegisterCaptureHandler?: (handler: (() => void) | null) => void;
+  isCapturing?: boolean;
   heightClass?: string;
   isLiveBackend?: boolean;
   className?: string;
 }
 
-const LIVE_FEED_PREVIEW_BY_PAN: Record<'pyrite' | 'magnetite' | 'empty' | 'overload', { url: string | null; label: string }> = {
+const LIVE_FEED_PREVIEW_BY_PAN: Record<PanPreset, { url: string | null; label: string }> = {
+  disconnected: {
+    url: null,
+    label: 'OV5647 Viewfinder · 1296×972 · Camera standby (no scale connected)',
+  },
   pyrite: {
     url: '/assets/specimens/pyrite.jpg',
     label: 'OV5647 Live Preview · 1296×972 · Center framing nominal',
@@ -22,6 +48,10 @@ const LIVE_FEED_PREVIEW_BY_PAN: Record<'pyrite' | 'magnetite' | 'empty' | 'overl
   magnetite: {
     url: '/assets/specimens/magnetite.jpg',
     label: 'OV5647 Live Preview · 1296×972 · Low-albedo dark specimen detected',
+  },
+  reversed_wires: {
+    url: '/assets/specimens/pyrite.jpg',
+    label: 'OV5647 Live Preview · 1296×972 · Specimen ready (A+/A- polarity warning)',
   },
   empty: {
     url: null,
@@ -39,6 +69,10 @@ export function VisualComparator({
   panPreset,
   viewMode,
   onChangeViewMode,
+  cameraSource = 'pi_rig',
+  onCaptureDeviceFile,
+  onRegisterCaptureHandler,
+  isCapturing = false,
   heightClass = 'h-48 sm:h-56 md:h-64 lg:h-56',
   isLiveBackend = false,
   className = '',
@@ -48,6 +82,156 @@ export function VisualComparator({
   const [dragging, setDragging] = useState(false);
   const [dragOrigin, setDragOrigin] = useState({ x: 0, y: 0 });
   const [expanded, setExpanded] = useState(false);
+
+  const [facingMode, setFacingMode] = useState<DeviceCameraFacing>('environment');
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [shutterFlash, setShutterFlash] = useState(false);
+  const [streamState, setStreamState] = useState<'idle' | 'starting' | 'active' | 'error'>('idle');
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [streamResolution, setStreamResolution] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  const stopDeviceStream = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setStreamResolution(null);
+    setTorchSupported(false);
+    setTorchOn(false);
+  }, []);
+
+  const refreshVideoDevices = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const vids = all.filter((d) => d.kind === 'videoinput');
+      setVideoDevices(vids);
+    } catch {
+      // ignore enumeration errors
+    }
+  }, []);
+
+  const startDeviceStream = useCallback(
+    async (facing: DeviceCameraFacing, deviceId?: string) => {
+      stopDeviceStream();
+      const support = assessDeviceCameraSupport();
+      if (!support.liveStreamSupported) {
+        setStreamState('error');
+        setCameraError(support.reason);
+        return;
+      }
+
+      setStreamState('starting');
+      setCameraError(null);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(
+          buildDeviceCameraConstraints(facing, deviceId || null)
+        );
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        const track = stream.getVideoTracks()[0];
+        const settings = track?.getSettings();
+        if (settings?.width && settings?.height) {
+          setStreamResolution(`${settings.width}×${settings.height}`);
+        }
+        if (settings?.deviceId) {
+          setSelectedDeviceId(settings.deviceId);
+        }
+        const caps = track?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+        setTorchSupported(Boolean(caps?.torch));
+        setStreamState('active');
+        void refreshVideoDevices();
+      } catch (err) {
+        stopDeviceStream();
+        const msg =
+          err instanceof DOMException && err.name === 'NotAllowedError'
+            ? 'Camera permission was blocked. Allow camera access in your browser site settings, or tap Use OS Camera.'
+            : err instanceof DOMException && err.name === 'NotFoundError'
+              ? 'No active camera found in this browser. Tap Use OS Camera to snap with your device camera app.'
+              : 'Unable to open live browser camera stream. Tap Use OS Camera to capture directly.';
+        setStreamState('error');
+        setCameraError(msg);
+      }
+    },
+    [refreshVideoDevices, stopDeviceStream]
+  );
+
+  useEffect(() => {
+    if (viewMode === 'live_feed' && cameraSource === 'device_camera') {
+      void startDeviceStream(facingMode, selectedDeviceId || undefined);
+    } else {
+      stopDeviceStream();
+      setStreamState('idle');
+      setCameraError(null);
+    }
+    return () => {
+      stopDeviceStream();
+    };
+  }, [viewMode, cameraSource, facingMode, selectedDeviceId, startDeviceStream, stopDeviceStream]);
+
+  const handleToggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || !torchSupported) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: next } as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+    } catch {
+      // ignore if device rejects torch constraint
+    }
+  };
+
+  const handleSnapDeviceFrame = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight || !onCaptureDeviceFile) {
+      nativeCameraInputRef.current?.click();
+      return;
+    }
+    setShutterFlash(true);
+    window.setTimeout(() => setShutterFlash(false), 180);
+    const file = await captureVideoFrameToFile(video, 1296, 0.92);
+    if (file) {
+      onCaptureDeviceFile(file);
+    }
+  }, [onCaptureDeviceFile]);
+
+  useEffect(() => {
+    if (!onRegisterCaptureHandler) return;
+    if (cameraSource === 'device_camera') {
+      onRegisterCaptureHandler(() => {
+        if (streamState === 'active') {
+          void handleSnapDeviceFrame();
+        } else {
+          nativeCameraInputRef.current?.click();
+        }
+      });
+    } else {
+      onRegisterCaptureHandler(null);
+    }
+    return () => onRegisterCaptureHandler(null);
+  }, [cameraSource, streamState, handleSnapDeviceFrame, onRegisterCaptureHandler]);
+
+  const handleNativeCameraFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file && onCaptureDeviceFile) {
+      onCaptureDeviceFile(file);
+    }
+  };
 
   useEffect(() => {
     setZoom(1);
@@ -112,7 +296,9 @@ export function VisualComparator({
           <figcaption className="flex items-center justify-between text-xs mb-2">
             <span className="font-semibold text-[var(--text-primary)]">Captured sample</span>
             <span className="font-mono text-[11px] text-[var(--text-muted)]">
-              {scan.source === 'pi-camera' ? 'Pi OV5647 · 1296×972' : 'Browser upload'}
+              {scan.source === 'pi-camera'
+                ? 'Pi OV5647 · 1296×972'
+                : formatScanSourceLabel(scan.source)}
             </span>
           </figcaption>
           <div
@@ -247,7 +433,13 @@ export function VisualComparator({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {viewMode === 'live_feed' && (
+              <span className="font-mono text-[11px] sm:text-xs text-[var(--text-muted)]">
+                {cameraSource === 'device_camera' ? 'Phone / Tablet Cam' : 'Pi OV5647 · 1296×972'}
+              </span>
+            )}
+
             {viewMode === 'compare' && (
               <>
                 <button
@@ -297,38 +489,196 @@ export function VisualComparator({
         </div>
 
         {viewMode === 'live_feed' ? (
-          <div className="p-3 sm:p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs mb-2">
-              <span className="font-semibold text-[var(--text-primary)]">Live Rig Viewfinder</span>
+          <div className="p-3 sm:p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs">
+              <span className="font-semibold text-[var(--text-primary)]">
+                {cameraSource === 'device_camera' ? 'Phone / Tablet Camera Viewfinder' : 'Live Rig Viewfinder'}
+              </span>
               <span className="font-mono text-[11px] sm:text-xs text-[var(--text-muted)]">
-                {isLiveBackend
-                  ? 'OV5647 On-Demand · 1296×972 · Ready for Capture'
-                  : liveStage.label}
+                {cameraSource === 'device_camera'
+                  ? streamState === 'active'
+                    ? `Live ${facingMode === 'environment' ? 'Rear' : 'Front'} Camera · ${streamResolution ?? 'Active'}`
+                    : streamState === 'starting'
+                      ? 'Requesting device camera access...'
+                      : 'Direct photo capture ready'
+                  : isLiveBackend
+                    ? 'OV5647 On-Demand · 1296×972 · Ready for Capture'
+                    : liveStage.label}
               </span>
             </div>
-            <div
-              className={`relative ${heightClass} w-full overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-2 flex items-center justify-center`}
-            >
-              {isLiveBackend ? (
-                <p className="relative z-10 text-xs text-[var(--text-muted)] text-center max-w-sm px-3 py-1.5 rounded bg-[var(--bg-well)]/90">
-                  OV5647 captures a full-frame still when you press Capture Specimen. Center your rock inside the frame.
-                </p>
-              ) : liveStage.url ? (
-                <img
-                  src={liveStage.url}
-                  alt="Live camera stage preview"
-                  referrerPolicy="no-referrer"
-                  className="max-h-full max-w-full object-contain rounded bg-white shadow-xs select-none"
+
+            {cameraSource === 'device_camera' ? (
+              <div className="space-y-2.5">
+                <div className="relative aspect-[4/3] min-h-[260px] sm:min-h-[320px] max-h-[58vh] w-full overflow-hidden rounded-md border border-[var(--border-hairline)] bg-neutral-950 flex items-center justify-center">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`h-full w-full object-contain ${
+                      streamState === 'active' ? 'block' : 'hidden'
+                    }`}
+                  />
+
+                  {shutterFlash && (
+                    <div className="pointer-events-none absolute inset-0 bg-white/75 transition-opacity duration-150" />
+                  )}
+
+                  {streamState === 'active' && (
+                    <div className="absolute top-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                      <span className="inline-flex items-center gap-1.5 rounded bg-black/70 px-2.5 py-1 text-[11px] font-mono text-white">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                        LIVE · {streamResolution ?? 'Active'}
+                      </span>
+
+                      <div className="flex items-center gap-1.5 pointer-events-auto">
+                        {torchSupported && (
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleTorch()}
+                            aria-pressed={torchOn}
+                            aria-label="Toggle camera flash torch"
+                            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                              torchOn
+                                ? 'bg-[#E2A43B] text-[#14171F]'
+                                : 'bg-black/70 text-white hover:bg-black/85'
+                            }`}
+                          >
+                            <Flashlight className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{torchOn ? 'Flash On' : 'Flash'}</span>
+                          </button>
+                        )}
+                        {videoDevices.length > 1 ? (
+                          <select
+                            aria-label="Select camera lens"
+                            value={selectedDeviceId}
+                            onChange={(e) => setSelectedDeviceId(e.target.value)}
+                            className="rounded bg-black/75 text-white text-[11px] px-2 py-1 border border-white/20 max-w-[170px] truncate"
+                          >
+                            {videoDevices.map((dev, idx) => (
+                              <option key={dev.deviceId} value={dev.deviceId}>
+                                {dev.label || `Camera ${idx + 1}`}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDeviceId('');
+                              setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'));
+                            }}
+                            className="inline-flex items-center gap-1 rounded bg-black/70 text-white hover:bg-black/85 px-2.5 py-1 text-[11px] font-semibold"
+                          >
+                            <SwitchCamera className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{facingMode === 'environment' ? 'Rear' : 'Front'}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {streamState === 'starting' && (
+                    <p className="text-xs text-neutral-300 text-center px-4">
+                      Opening phone / tablet camera... Approve browser camera access if prompted.
+                    </p>
+                  )}
+
+                  {streamState === 'error' && (
+                    <div className="relative z-10 text-center max-w-sm px-5 space-y-3.5">
+                      <div className="mx-auto w-10 h-10 rounded-full border border-white/15 bg-white/5 flex items-center justify-center text-[#E2A43B]">
+                        <Smartphone className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <p className="text-xs text-neutral-200 leading-relaxed">{cameraError}</p>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => nativeCameraInputRef.current?.click()}
+                          disabled={isCapturing}
+                          className="btn btn-md btn-primary"
+                        >
+                          <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Use OS Camera App</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void startDeviceStream(facingMode, selectedDeviceId || undefined)}
+                          className="btn btn-md btn-header"
+                        >
+                          <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Retry Live Camera</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {streamState !== 'error' && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <div className="w-44 h-44 sm:w-52 sm:h-52 border border-dashed border-[#E2A43B]/80 rounded-lg" />
+                    </div>
+                  )}
+                </div>
+
+                {streamState === 'active' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleSnapDeviceFrame()}
+                      disabled={isCapturing}
+                      className="btn btn-md btn-primary flex-1 sm:flex-none"
+                    >
+                      <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{isCapturing ? 'Analyzing...' : 'Snap & Identify'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => nativeCameraInputRef.current?.click()}
+                      disabled={isCapturing}
+                      className="btn btn-md btn-secondary"
+                    >
+                      <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Use OS Camera App</span>
+                    </button>
+                  </div>
+                )}
+
+                <input
+                  ref={nativeCameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleNativeCameraFile}
+                  className="sr-only"
+                  aria-label="Capture photo with phone or tablet OS camera"
                 />
-              ) : (
-                <p className="text-xs text-[var(--text-muted)] text-center px-4">
-                  Empty weighing platform — place a specimen inside the center framing guide before capturing.
-                </p>
-              )}
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="w-40 h-40 border border-dashed border-[#D4942A]/75 rounded-lg" />
               </div>
-            </div>
+            ) : (
+              <div
+                className={`relative ${heightClass} w-full overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-2 flex items-center justify-center`}
+              >
+                {isLiveBackend ? (
+                  <p className="relative z-10 text-xs text-[var(--text-muted)] text-center max-w-sm px-3 py-1.5 rounded bg-[var(--bg-well)]/90">
+                    OV5647 captures a full-frame still when you press Capture Specimen. Center your rock inside the frame.
+                  </p>
+                ) : liveStage.url ? (
+                  <img
+                    src={liveStage.url}
+                    alt="Live camera stage preview"
+                    referrerPolicy="no-referrer"
+                    className="max-h-full max-w-full object-contain rounded bg-white shadow-xs select-none"
+                  />
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] text-center max-w-sm px-4">
+                    {panPreset === 'disconnected'
+                      ? 'Camera viewfinder ready — place a specimen inside the center guide ring (scale offline; scan runs in image-only mode).'
+                      : 'Empty weighing platform — place a specimen inside the center framing guide before capturing.'}
+                  </p>
+                )}
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="w-40 h-40 border border-dashed border-[#D4942A]/75 rounded-lg" />
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           renderCompareGrid(heightClass)

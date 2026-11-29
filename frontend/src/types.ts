@@ -2,6 +2,10 @@ export type DraftId = 'draft1' | 'draft2' | 'draft3';
 
 export type NavTab = 'live' | 'history' | 'atlas' | 'setup';
 
+export type CameraSource = 'pi_rig' | 'device_camera';
+
+export type DeviceCameraFacing = 'environment' | 'user';
+
 export type DecisionStatus =
   | 'accepted_prediction'
   | 'verification_required'
@@ -45,6 +49,14 @@ export interface Specimen {
   reference_image_attribution: string;
 }
 
+export type PanPreset =
+  | 'disconnected'
+  | 'empty'
+  | 'pyrite'
+  | 'magnetite'
+  | 'reversed_wires'
+  | 'overload';
+
 export interface ScaleStatus {
   connected: boolean;
   reading_g: number | null;
@@ -63,7 +75,29 @@ export interface ScaleStatus {
   configured_rate_sps: number;
   dt_bcm: number;
   sck_bcm: number;
+  polarity_inverted?: boolean;
+  hx711_channel?: 'A' | 'B';
+  hx711_gain?: 128 | 64 | 32;
   last_error: string | null;
+}
+
+export interface Hx711ConfigInput {
+  dt_bcm: number;
+  sck_bcm: number;
+  polarity_inverted: boolean;
+  rate_sps: 10 | 80;
+  channel: 'A' | 'B';
+  gain: 128 | 64 | 32;
+}
+
+export interface ComponentDiagnostic {
+  id: string;
+  component: string;
+  status: 'pass' | 'warn' | 'fail';
+  summary: string;
+  detail: string;
+  actionLabel?: string;
+  actionKey?: 'invert_polarity' | 'tare_pan' | 'fix_pins' | 'test_camera' | 'calibrate';
 }
 
 export interface ScanMass {
@@ -86,7 +120,7 @@ export interface ScanRecord {
   scan_id: string;
   idempotency_key: string;
   created_at: string;
-  source: 'pi-camera' | 'browser-upload';
+  source: 'pi-camera' | 'browser-upload' | 'device-camera';
   decision_status: DecisionStatus;
   rejection_reason: string | null;
   predicted_class_id: string | null;

@@ -542,15 +542,15 @@ export const SPECIMENS_BY_ID: Record<string, Specimen> = Object.fromEntries(
 );
 
 export const INITIAL_SCALE_STATUS: ScaleStatus = {
-  connected: true,
-  reading_g: 142.35,
-  raw_counts: 798350,
-  stability_status: 'stable',
+  connected: false,
+  reading_g: null,
+  raw_counts: null,
+  stability_status: 'disconnected',
   sample_count: 10,
-  spread_g: 0.08,
-  stddev_g: 0.032,
+  spread_g: null,
+  stddev_g: null,
   last_sample_at: '2026-11-28T05:30:12Z',
-  tare_valid: true,
+  tare_valid: false,
   tare_offset_counts: 653548.9,
   calibration_valid: true,
   calibration_version: 1,
@@ -559,7 +559,10 @@ export const INITIAL_SCALE_STATUS: ScaleStatus = {
   configured_rate_sps: 10,
   dt_bcm: 22,
   sck_bcm: 23,
-  last_error: null,
+  polarity_inverted: false,
+  hx711_channel: 'A',
+  hx711_gain: 128,
+  last_error: 'No scale connected',
 };
 
 export const INITIAL_SCANS: ScanRecord[] = [
