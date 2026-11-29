@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { ApiError, api } from './api';
 import { AtlasView } from './components/AtlasView';
@@ -28,28 +28,52 @@ import type {
 import {
   evaluateScaleTare,
   normalizeHealthPayload,
+  normalizeScaleStatus,
   normalizeScanRecord,
   resolveActiveScan,
 } from './utils/workstationLogic';
 
 type BackendMode = 'checking' | 'live' | 'preview';
 
-async function buildBlurTestBlob(): Promise<Blob> {
-  const canvas = document.createElement('canvas');
-  canvas.width = 160;
-  canvas.height = 160;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#8b8f94';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+class TabErrorBoundary extends Component<
+  { activeTab: NavTab; onReset: () => void; children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error.message || 'Unexpected view error.' };
   }
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('Could not synthesize blur test image.'))),
-      'image/jpeg',
-      0.7
-    );
-  });
+
+  componentDidUpdate(prevProps: { activeTab: NavTab }) {
+    if (prevProps.activeTab !== this.props.activeTab && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="panel-card p-6 space-y-3 text-sm">
+          <h2 className="font-bold text-[var(--text-primary)]">View Telemetry Error</h2>
+          <p className="text-xs text-[var(--text-secondary)]">
+            {this.state.message || 'This panel encountered an unexpected payload format.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false, message: '' });
+              this.props.onReset();
+            }}
+            className="btn btn-md btn-primary"
+          >
+            Return to Live Scan
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function App() {
@@ -143,10 +167,10 @@ export default function App() {
 
         setSpecimens(loadedSpecimens);
         setHealth(normalizeHealthPayload(rawHealth));
-        if (scaleRes) setScale(scaleRes);
+        if (scaleRes) setScale((prev) => normalizeScaleStatus(scaleRes, prev));
         if (calRes) {
           const hist =
-            calRes.history.length > 0
+            Array.isArray(calRes.history) && calRes.history.length > 0
               ? calRes.history
               : calRes.active
                 ? [calRes.active]
@@ -190,8 +214,8 @@ export default function App() {
     const handleScaleEvent = (ev: MessageEvent) => {
       if (closed) return;
       try {
-        const nextScale = JSON.parse(ev.data) as ScaleStatus;
-        setScale(nextScale);
+        const nextScale = JSON.parse(ev.data) as unknown;
+        setScale((prev) => normalizeScaleStatus(nextScale, prev));
       } catch {
         // ignore malformed event payload
       }
@@ -260,9 +284,9 @@ export default function App() {
         setScans(
           scanRes.items.map((item) => normalizeScanRecord(item, specimensByIdRef.current))
         );
-        setScale(scaleRes);
+        setScale((prev) => normalizeScaleStatus(scaleRes, prev));
         setCalibrations(
-          calRes.history.length > 0
+          Array.isArray(calRes.history) && calRes.history.length > 0
             ? calRes.history
             : calRes.active
               ? [calRes.active]
@@ -285,7 +309,7 @@ export default function App() {
       void api
         .getScaleStatus()
         .then((st) => {
-          if (!closed) setScale(st);
+          if (!closed) setScale((prev) => normalizeScaleStatus(st, prev));
         })
         .catch(() => {});
     }, 1000);
@@ -360,7 +384,7 @@ export default function App() {
     if (backendMode === 'live') {
       try {
         const next = await api.tareScale(confirm, allowPanShift);
-        setScale(next);
+        setScale((prev) => normalizeScaleStatus(next, prev));
         setTareMessage('Scale pan tared cleanly to 0.00 g.');
       } catch (err) {
         setTareMessage(err instanceof ApiError ? err.detail : 'Scale tare failed.');
@@ -590,103 +614,6 @@ export default function App() {
     setActiveTab('live');
   };
 
-  const handleRunPresetTest = async (preset: 'pyrite' | 'magnetite' | 'calcite' | 'blur') => {
-    if (backendMode === 'live') {
-      try {
-        if (preset === 'blur') {
-          const blob = await buildBlurTestBlob();
-          await handleUploadFile(new File([blob], 'blur-test.jpg', { type: 'image/jpeg' }));
-          return;
-        }
-        const res = await fetch(`/api/specimens/${preset}/reference-image`);
-        if (!res.ok) {
-          throw new Error(`Could not load reference photo for ${preset}.`);
-        }
-        const blob = await res.blob();
-        await handleUploadFile(new File([blob], `${preset}.jpg`, { type: 'image/jpeg' }));
-      } catch (err) {
-        setActionError(err instanceof Error ? err.message : 'Preset test failed.');
-      }
-      return;
-    }
-
-    const id = `upload-${Date.now()}`;
-    const nowIso = new Date().toISOString();
-    const baseNotApplicableMass = {
-      value_g: null,
-      status: 'not_applicable',
-      source: 'not_applicable' as const,
-      measured_at: null,
-      snapshot_age_ms: null,
-      raw_mean: null,
-      raw_stddev: null,
-      sample_count: null,
-      stability_metric: null,
-      tare_offset_counts: null,
-      calibration_id: null,
-      calibration_version: null,
-      unit: 'g' as const,
-    };
-
-    let created: ScanRecord;
-    if (preset === 'pyrite') {
-      created = {
-        ...INITIAL_SCANS[0],
-        scan_id: id,
-        idempotency_key: id,
-        created_at: nowIso,
-        source: 'browser-upload',
-        mass: baseNotApplicableMass,
-        user_verification: { status: 'unverified', corrected_specimen_id: null, verified_at: null, notes: null },
-      };
-    } else if (preset === 'magnetite') {
-      created = {
-        ...INITIAL_SCANS[1],
-        scan_id: id,
-        idempotency_key: id,
-        created_at: nowIso,
-        source: 'browser-upload',
-        mass: baseNotApplicableMass,
-        user_verification: { status: 'unverified', corrected_specimen_id: null, verified_at: null, notes: null },
-      };
-    } else if (preset === 'calcite') {
-      created = {
-        ...INITIAL_SCANS[2],
-        scan_id: id,
-        idempotency_key: id,
-        created_at: nowIso,
-        source: 'browser-upload',
-        mass: baseNotApplicableMass,
-        user_verification: { status: 'unverified', corrected_specimen_id: null, verified_at: null, notes: null },
-      };
-    } else {
-      created = {
-        ...INITIAL_SCANS[0],
-        scan_id: id,
-        idempotency_key: id,
-        created_at: nowIso,
-        source: 'browser-upload',
-        decision_status: 'rejected_blur',
-        rejection_reason: 'Image appears blurred (Laplacian variance 9.2 < threshold 18.0) — stabilize specimen and refocus.',
-        predicted_class_id: null,
-        predicted_name: null,
-        top1_score: null,
-        runner_up_class_id: null,
-        runner_up_name: null,
-        runner_up_score: null,
-        top_candidates: [],
-        reference_image_url: null,
-        quality: { blur_score: 9.2, exposure_status: 'ok', framing_status: 'ok' },
-        mass: baseNotApplicableMass,
-        user_verification: { status: 'unverified', corrected_specimen_id: null, verified_at: null, notes: null },
-      };
-    }
-    setScans((prev) => [created, ...prev]);
-    setActiveScanId(id);
-    setViewMode('compare');
-    setActiveTab('live');
-  };
-
   const handleCalibrate = async (knownMassG: number, note: string) => {
     if (backendMode === 'live') {
       try {
@@ -696,13 +623,13 @@ export default function App() {
           api.getScaleStatus(),
         ]);
         setCalibrations(
-          calRes.history.length > 0
+          Array.isArray(calRes.history) && calRes.history.length > 0
             ? calRes.history
             : calRes.active
               ? [calRes.active]
               : [res.active]
         );
-        setScale(scaleRes);
+        setScale((prev) => normalizeScaleStatus(scaleRes, prev));
         return {
           ok: true,
           message: `Saved calibration v${res.active.version} (${res.active.scale_factor_counts_per_g.toFixed(3)} counts/g).`,
@@ -847,70 +774,72 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === 'live' && (
-          <LiveScanViews
-            scan={currentScan}
-            recentScans={enrichedScans}
-            scale={scale}
-            specimens={specimens}
-            specimensById={specimensById}
-            isCapturing={isCapturing}
-            tareMessage={tareMessage}
-            panPreset={panPreset}
-            viewMode={viewMode}
-            onChangeViewMode={setViewMode}
-            onSelectPanPreset={handleSelectPanPreset}
-            onSelectScan={(scanId) => {
-              setActiveScanId(scanId);
-              setViewMode('compare');
-            }}
-            onDismissTareMessage={() => setTareMessage(null)}
-            onCapture={() => void handleCapture()}
-            onNewScan={handleNewScan}
-            onTare={(confirm, allowPanShift) => void handleTare(confirm, allowPanShift)}
-            onVerify={(scanId, status, correctedId, notes) =>
-              void handleVerify(scanId, status, correctedId, notes)
-            }
-            onOpenSetup={() => setActiveTab('setup')}
-            onOpenHistory={() => setActiveTab('history')}
-            isLiveBackend={isLiveBackend}
-          />
-        )}
+        <TabErrorBoundary activeTab={activeTab} onReset={() => setActiveTab('live')}>
+          {activeTab === 'live' && (
+            <LiveScanViews
+              scan={currentScan}
+              recentScans={enrichedScans}
+              scale={scale}
+              specimens={specimens}
+              specimensById={specimensById}
+              isCapturing={isCapturing}
+              tareMessage={tareMessage}
+              panPreset={panPreset}
+              viewMode={viewMode}
+              onChangeViewMode={setViewMode}
+              onSelectPanPreset={handleSelectPanPreset}
+              onSelectScan={(scanId) => {
+                setActiveScanId(scanId);
+                setViewMode('compare');
+              }}
+              onDismissTareMessage={() => setTareMessage(null)}
+              onCapture={() => void handleCapture()}
+              onNewScan={handleNewScan}
+              onTare={(confirm, allowPanShift) => void handleTare(confirm, allowPanShift)}
+              onVerify={(scanId, status, correctedId, notes) =>
+                void handleVerify(scanId, status, correctedId, notes)
+              }
+              onOpenSetup={() => setActiveTab('setup')}
+              onOpenHistory={() => setActiveTab('history')}
+              isLiveBackend={isLiveBackend}
+            />
+          )}
 
-        {activeTab === 'history' && (
-          <HistoryView
-            scans={enrichedScans}
-            specimens={specimens}
-            specimensById={specimensById}
-            onOpenScan={(scanId) => {
-              setActiveScanId(scanId);
-              setViewMode('compare');
-              setActiveTab('live');
-            }}
-            onVerify={(scanId, status, correctedId, notes) =>
-              void handleVerify(scanId, status, correctedId, notes)
-            }
-            onDeleteScan={(scanId) => void handleDeleteScan(scanId)}
-            onDeleteMany={(scanIds) => void handleDeleteMany(scanIds)}
-            onClearHistory={() => void handleClearHistory()}
-          />
-        )}
+          {activeTab === 'history' && (
+            <HistoryView
+              scans={enrichedScans}
+              specimens={specimens}
+              specimensById={specimensById}
+              onOpenScan={(scanId) => {
+                setActiveScanId(scanId);
+                setViewMode('compare');
+                setActiveTab('live');
+              }}
+              onVerify={(scanId, status, correctedId, notes) =>
+                void handleVerify(scanId, status, correctedId, notes)
+              }
+              onDeleteScan={(scanId) => void handleDeleteScan(scanId)}
+              onDeleteMany={(scanIds) => void handleDeleteMany(scanIds)}
+              onClearHistory={() => void handleClearHistory()}
+            />
+          )}
 
-        {activeTab === 'atlas' && <AtlasView specimens={specimens} />}
+          {activeTab === 'atlas' && <AtlasView specimens={specimens} />}
 
-        {activeTab === 'setup' && (
-          <SetupDiagnosticsView
-            health={setupHealth}
-            scale={scale}
-            calibrations={calibrations}
-            isCapturing={isCapturing}
-            onTestCapture={handleCapture}
-            onTare={handleTare}
-            onCalibrate={handleCalibrate}
-            onRunBenchmark={isLiveBackend ? () => api.runBenchmark(20) : undefined}
-            onCreateBackup={isLiveBackend ? () => api.createBackup() : undefined}
-          />
-        )}
+          {activeTab === 'setup' && (
+            <SetupDiagnosticsView
+              health={setupHealth}
+              scale={scale}
+              calibrations={calibrations}
+              isCapturing={isCapturing}
+              onTestCapture={handleCapture}
+              onTare={handleTare}
+              onCalibrate={handleCalibrate}
+              onRunBenchmark={isLiveBackend ? () => api.runBenchmark(20) : undefined}
+              onCreateBackup={isLiveBackend ? () => api.createBackup() : undefined}
+            />
+          )}
+        </TabErrorBoundary>
       </main>
 
       <FooterBar />
@@ -918,7 +847,6 @@ export default function App() {
       <TestSpecimenModal
         open={testModalOpen}
         onClose={() => setTestModalOpen(false)}
-        onRunPreset={(preset) => void handleRunPresetTest(preset)}
         onUploadFile={(file) => void handleUploadFile(file)}
       />
     </div>

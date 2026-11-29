@@ -322,7 +322,9 @@ export function buildRetrainManifestCsv(scans: ScanRecord[]): string {
       s.decision_status,
       s.user_verification.status,
       s.mass.value_g !== null ? s.mass.value_g.toFixed(2) : '',
-      s.quality.blur_score !== null && s.quality.blur_score !== undefined ? s.quality.blur_score.toFixed(1) : '',
+      s.quality.blur_score !== null && s.quality.blur_score !== undefined
+        ? s.quality.blur_score.toFixed(1)
+        : '',
       s.user_verification.notes ?? '',
     ];
   });
@@ -377,7 +379,121 @@ export function normalizeScanRecord(
   };
 }
 
+export function normalizeScaleStatus(raw: unknown, fallback: ScaleStatus): ScaleStatus {
+  if (!raw || typeof raw !== 'object') return fallback;
+  let obj = raw as Record<string, unknown>;
+  if (obj.scale && typeof obj.scale === 'object') {
+    obj = obj.scale as Record<string, unknown>;
+  } else if (obj.data && typeof obj.data === 'object') {
+    obj = obj.data as Record<string, unknown>;
+  } else if (obj.payload && typeof obj.payload === 'object') {
+    obj = obj.payload as Record<string, unknown>;
+  }
+
+  const validStability = new Set<ScaleStatus['stability_status']>([
+    'stable',
+    'unstable',
+    'overload',
+    'disconnected',
+    'needs_tare',
+    'needs_calibration',
+  ]);
+
+  const rawReading =
+    'reading_g' in obj
+      ? obj.reading_g
+      : 'value_g' in obj
+        ? obj.value_g
+        : 'mass_g' in obj
+          ? obj.mass_g
+          : undefined;
+  const reading_g =
+    rawReading === null
+      ? null
+      : typeof rawReading === 'number' && Number.isFinite(rawReading)
+        ? rawReading
+        : fallback.reading_g;
+
+  const rawCounts = 'raw_counts' in obj ? obj.raw_counts : 'raw_mean' in obj ? obj.raw_mean : undefined;
+  const raw_counts =
+    rawCounts === null
+      ? null
+      : typeof rawCounts === 'number' && Number.isFinite(rawCounts)
+        ? rawCounts
+        : fallback.raw_counts;
+
+  const connected = typeof obj.connected === 'boolean' ? obj.connected : fallback.connected;
+  const overload_status: ScaleStatus['overload_status'] =
+    obj.overload_status === 'overload' || obj.overload_status === 'ok'
+      ? obj.overload_status
+      : obj.stability_status === 'overload'
+        ? 'overload'
+        : fallback.overload_status;
+
+  let stability_status = fallback.stability_status;
+  if (
+    typeof obj.stability_status === 'string' &&
+    validStability.has(obj.stability_status as ScaleStatus['stability_status'])
+  ) {
+    stability_status = obj.stability_status as ScaleStatus['stability_status'];
+  } else if (
+    typeof obj.status === 'string' &&
+    validStability.has(obj.status as ScaleStatus['stability_status'])
+  ) {
+    stability_status = obj.status as ScaleStatus['stability_status'];
+  } else if (typeof obj.stable === 'boolean') {
+    if (overload_status === 'overload') {
+      stability_status = 'overload';
+    } else if (!connected) {
+      stability_status = 'disconnected';
+    } else {
+      stability_status = obj.stable ? 'stable' : 'unstable';
+    }
+  }
+
+  const numOrFallback = (val: unknown, prev: number): number =>
+    typeof val === 'number' && Number.isFinite(val) ? val : prev;
+
+  const nullableNumOrFallback = (val: unknown, present: boolean, prev: number | null): number | null => {
+    if (!present) return prev;
+    if (val === null) return null;
+    return typeof val === 'number' && Number.isFinite(val) ? val : prev;
+  };
+
+  return {
+    connected,
+    reading_g,
+    raw_counts,
+    stability_status,
+    sample_count: numOrFallback(obj.sample_count, fallback.sample_count),
+    spread_g: nullableNumOrFallback(obj.spread_g, 'spread_g' in obj, fallback.spread_g),
+    stddev_g: nullableNumOrFallback(obj.stddev_g, 'stddev_g' in obj, fallback.stddev_g),
+    last_sample_at:
+      typeof obj.last_sample_at === 'string' ? obj.last_sample_at : fallback.last_sample_at,
+    tare_valid: typeof obj.tare_valid === 'boolean' ? obj.tare_valid : fallback.tare_valid,
+    tare_offset_counts: numOrFallback(obj.tare_offset_counts, fallback.tare_offset_counts),
+    calibration_valid:
+      typeof obj.calibration_valid === 'boolean' ? obj.calibration_valid : fallback.calibration_valid,
+    calibration_version: numOrFallback(obj.calibration_version, fallback.calibration_version),
+    calibration_id:
+      typeof obj.calibration_id === 'string' ? obj.calibration_id : fallback.calibration_id,
+    overload_status,
+    configured_rate_sps: numOrFallback(obj.configured_rate_sps, fallback.configured_rate_sps),
+    dt_bcm: numOrFallback(obj.dt_bcm, fallback.dt_bcm),
+    sck_bcm: numOrFallback(obj.sck_bcm, fallback.sck_bcm),
+    last_error:
+      'last_error' in obj
+        ? typeof obj.last_error === 'string'
+          ? obj.last_error
+          : null
+        : fallback.last_error,
+  };
+}
+
 export function normalizeHealthPayload(raw: HealthPayload): HealthPayload {
+  const rawDb = (raw.database ?? {}) as HealthPayload['database'] & {
+    recent_latency_ms?: { p50?: number; p95?: number; max?: number };
+  };
   return {
     ...raw,
     host: {
@@ -386,6 +502,16 @@ export function normalizeHealthPayload(raw: HealthPayload): HealthPayload {
       process_rss_mb: raw.host?.process_rss_mb ?? raw.host?.memory?.process_rss_mb ?? null,
       system_total_mb: raw.host?.system_total_mb ?? raw.host?.memory?.system_total_mb ?? null,
       system_available_mb: raw.host?.system_available_mb ?? raw.host?.memory?.system_available_mb ?? null,
+    },
+    database: {
+      ...rawDb,
+      total_scans: rawDb.total_scans ?? 0,
+      recent_failure_count: rawDb.recent_failure_count ?? 0,
+      p50_ms: rawDb.p50_ms ?? rawDb.recent_latency_ms?.p50 ?? 0,
+      p95_ms: rawDb.p95_ms ?? rawDb.recent_latency_ms?.p95 ?? 0,
+      max_ms: rawDb.max_ms ?? rawDb.recent_latency_ms?.max ?? 0,
+      sqlite_wal_mode: rawDb.sqlite_wal_mode ?? 'wal',
+      sqlite_integrity: rawDb.sqlite_integrity ?? 'ok',
     },
   };
 }

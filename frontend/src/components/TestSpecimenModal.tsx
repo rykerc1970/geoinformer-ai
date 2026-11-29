@@ -4,14 +4,12 @@ import { Upload, X } from 'lucide-react';
 interface TestSpecimenModalProps {
   open: boolean;
   onClose: () => void;
-  onRunPreset: (preset: 'pyrite' | 'magnetite' | 'calcite' | 'blur') => void;
   onUploadFile: (file: File) => void;
 }
 
 export function TestSpecimenModal({
   open,
   onClose,
-  onRunPreset,
   onUploadFile,
 }: TestSpecimenModalProps) {
   const [error, setError] = useState<string | null>(null);
@@ -109,61 +107,6 @@ export function TestSpecimenModal({
           </label>
 
           {error && <p className="text-rose-700 dark:text-rose-400 font-semibold">{error}</p>}
-
-          <div className="border-t border-[var(--border-hairline)] pt-4 space-y-2.5">
-            <div className="font-semibold text-[var(--text-primary)]">
-              Or run an instant sample test case:
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onRunPreset('pyrite');
-                  onClose();
-                }}
-                className="panel-well p-3 text-left hover:border-[var(--ochre-bright)] transition-colors"
-              >
-                <div className="font-bold text-[var(--text-primary)]">Pyrite Test Photo</div>
-                <div className="text-[var(--text-muted)] font-mono mt-0.5">91.8% Accepted</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onRunPreset('magnetite');
-                  onClose();
-                }}
-                className="panel-well p-3 text-left hover:border-[var(--ochre-bright)] transition-colors"
-              >
-                <div className="font-bold text-[var(--text-primary)]">Magnetite Test Photo</div>
-                <div className="text-[var(--text-muted)] font-mono mt-0.5">33.2% Unknown Gate</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onRunPreset('calcite');
-                  onClose();
-                }}
-                className="panel-well p-3 text-left hover:border-[var(--ochre-bright)] transition-colors"
-              >
-                <div className="font-bold text-[var(--text-primary)]">Calcite Reference</div>
-                <div className="text-[var(--text-muted)] font-mono mt-0.5">54.2% Verify Required</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onRunPreset('blur');
-                  onClose();
-                }}
-                className="panel-well p-3 text-left hover:border-[var(--ochre-bright)] transition-colors"
-              >
-                <div className="font-bold text-[var(--text-primary)]">Blurry Frame Check</div>
-                <div className="text-[var(--text-muted)] font-mono mt-0.5">Rejected: Blur</div>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>

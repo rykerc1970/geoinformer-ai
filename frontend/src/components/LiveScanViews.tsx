@@ -126,16 +126,16 @@ export function LiveScanViews({
                 ? '● Stable'
                 : scale.overload_status === 'overload'
                   ? '✖ Overload'
-                  : scale.stability_status}
+                  : (scale.stability_status ?? 'connecting').replace(/_/g, ' ')}
             </span>
           </div>
 
           <div className="p-4 sm:p-5 space-y-4">
             <div>
               <div className="font-mono tabular-nums text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
-                {liveMass.available ? (
+                {liveMass.available && typeof scale.reading_g === 'number' ? (
                   <>
-                    {scale.reading_g!.toFixed(2)}
+                    {scale.reading_g.toFixed(2)}
                     <span className="text-base font-normal text-[var(--text-muted)] ml-1.5">g</span>
                   </>
                 ) : (
@@ -144,15 +144,15 @@ export function LiveScanViews({
               </div>
               <p className="text-xs text-[var(--text-muted)] mt-1 font-mono tabular-nums">
                 {liveMass.available
-                  ? `Spread ${scale.spread_g?.toFixed(3) ?? '0.000'} g · ${scale.configured_rate_sps} SPS · Cal v${scale.calibration_version}`
+                  ? `Spread ${typeof scale.spread_g === 'number' ? scale.spread_g.toFixed(3) : '0.000'} g · ${scale.configured_rate_sps ?? 10} SPS · Cal v${scale.calibration_version ?? 1}`
                   : liveMass.detail}
               </p>
             </div>
 
             <div className="text-xs text-[var(--text-secondary)] border-t border-[var(--border-hairline)] pt-3 flex items-center justify-between gap-2">
               <span>
-                {liveMass.available
-                  ? `Next Pi scan will snapshot ${scale.reading_g!.toFixed(2)} g.`
+                {liveMass.available && typeof scale.reading_g === 'number'
+                  ? `Next Pi scan will snapshot ${scale.reading_g.toFixed(2)} g.`
                   : 'Scale unavailable — scan proceeds as image-only.'}
               </span>
               {!liveMass.available && (

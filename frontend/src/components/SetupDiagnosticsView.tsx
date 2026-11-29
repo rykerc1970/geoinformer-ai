@@ -195,7 +195,8 @@ export function SetupDiagnosticsView({
             <div className="flex items-center justify-between gap-2">
               <dt className="text-[var(--text-muted)] shrink-0">Sensor</dt>
               <dd className="font-semibold text-[var(--text-primary)] text-right truncate">
-                {health.camera.model} ({health.camera.resolution.join('×')})
+                {health.camera?.model ?? 'OV5647'} (
+                {Array.isArray(health.camera?.resolution) ? health.camera.resolution.join('×') : '1296×972'})
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -253,7 +254,8 @@ export function SetupDiagnosticsView({
             <div className="flex items-center justify-between gap-2">
               <dt className="text-[var(--text-muted)] shrink-0">Journal Mode</dt>
               <dd className="font-semibold text-[var(--text-primary)] text-right truncate">
-                {health.database.sqlite_wal_mode.toUpperCase()} ({health.database.sqlite_integrity})
+                {(health.database?.sqlite_wal_mode ?? 'wal').toUpperCase()} (
+                {health.database?.sqlite_integrity ?? 'ok'})
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -284,21 +286,29 @@ export function SetupDiagnosticsView({
             <div className="flex items-center justify-between gap-2">
               <dt className="text-[var(--text-muted)] shrink-0">GPIO Pins</dt>
               <dd className="font-semibold text-[var(--text-primary)] text-right truncate">
-                DT=BCM {scale.dt_bcm} · SCK=BCM {scale.sck_bcm}
+                DT=BCM {scale.dt_bcm ?? 22} · SCK=BCM {scale.sck_bcm ?? 23}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
               <dt className="text-[var(--text-muted)] shrink-0">Raw Counts</dt>
-              <dd className="text-right">{scale.raw_counts?.toLocaleString() ?? '—'}</dd>
+              <dd className="text-right">
+                {typeof scale.raw_counts === 'number' && Number.isFinite(scale.raw_counts)
+                  ? scale.raw_counts.toLocaleString()
+                  : '—'}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
               <dt className="text-[var(--text-muted)] shrink-0">Tare Offset</dt>
-              <dd className="text-right">{scale.tare_offset_counts.toFixed(1)}</dd>
+              <dd className="text-right">
+                {typeof scale.tare_offset_counts === 'number' && Number.isFinite(scale.tare_offset_counts)
+                  ? scale.tare_offset_counts.toFixed(1)
+                  : '—'}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
               <dt className="text-[var(--text-muted)] shrink-0">Active Cal</dt>
               <dd className="text-right truncate">
-                v{scale.calibration_version} ({scale.overload_status})
+                v{scale.calibration_version ?? 1} ({scale.overload_status ?? 'ok'})
               </dd>
             </div>
           </dl>
@@ -408,7 +418,11 @@ export function SetupDiagnosticsView({
                   </span>
                 </div>
                 <div className="font-mono tabular-nums text-[var(--text-secondary)]">
-                  Zero {c.zero_offset_counts.toFixed(1)} · {c.scale_factor_counts_per_g.toFixed(3)} counts/g
+                  Zero {typeof c.zero_offset_counts === 'number' ? c.zero_offset_counts.toFixed(1) : '—'} ·{' '}
+                  {typeof c.scale_factor_counts_per_g === 'number'
+                    ? c.scale_factor_counts_per_g.toFixed(3)
+                    : '—'}{' '}
+                  counts/g
                 </div>
                 {c.operator_note && (
                   <div className="text-[var(--text-muted)]">{c.operator_note}</div>
@@ -434,10 +448,12 @@ export function SetupDiagnosticsView({
                   <tr key={c.id}>
                     <td className="py-2.5 pr-3 font-bold text-[var(--text-primary)]">v{c.version}</td>
                     <td className="py-2.5 pr-3 text-[var(--text-secondary)]">
-                      {c.zero_offset_counts.toFixed(1)}
+                      {typeof c.zero_offset_counts === 'number' ? c.zero_offset_counts.toFixed(1) : '—'}
                     </td>
                     <td className="py-2.5 pr-3 text-[var(--text-secondary)]">
-                      {c.scale_factor_counts_per_g.toFixed(3)}
+                      {typeof c.scale_factor_counts_per_g === 'number'
+                        ? c.scale_factor_counts_per_g.toFixed(3)
+                        : '—'}
                     </td>
                     <td className="py-2.5 pr-3">
                       <span

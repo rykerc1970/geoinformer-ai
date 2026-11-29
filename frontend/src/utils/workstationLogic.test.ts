@@ -9,6 +9,7 @@ import {
   formatMassReadout,
   isRetrainCandidate,
   normalizeHealthPayload,
+  normalizeScaleStatus,
   normalizeScanRecord,
   resolveActiveScan,
   resolveDisplayedSpecimen,
@@ -17,7 +18,7 @@ import {
   selectScansForExport,
   shouldShowReferenceImage,
 } from './workstationLogic';
-import type { HealthPayload, ScanRecord, Specimen } from '../types';
+import type { HealthPayload, ScaleStatus, ScanRecord, Specimen } from '../types';
 
 const makeScan = (overrides: Partial<ScanRecord> = {}): ScanRecord => ({
   scan_id: 'scan-1',
@@ -307,9 +308,54 @@ test('normalizeHealthPayload flattens Pi host.throttling and host.memory fields'
     },
   } as unknown as HealthPayload;
 
-  const normalized = normalizeHealthPayload(raw);
+  const normalized = normalizeHealthPayload({
+    ...raw,
+    database: {
+      total_scans: 3,
+      recent_failure_count: 0,
+      recent_latency_ms: { p50: 99.1, p95: 102.4, max: 110.2, sample_size: 3 },
+      sqlite_wal_mode: 'wal',
+      sqlite_integrity: 'ok',
+    },
+  } as unknown as HealthPayload);
   assert.equal(normalized.host.throttled_raw, 'throttled=0x0');
   assert.equal(normalized.host.process_rss_mb, 107.2);
   assert.equal(normalized.host.system_total_mb, 904.9);
   assert.equal(normalized.host.system_available_mb, 612.3);
+  assert.equal(normalized.database.p95_ms, 102.4);
+});
+
+test('normalizeScaleStatus preserves missing fields during partial SSE updates', () => {
+  const base: ScaleStatus = {
+    connected: true,
+    reading_g: 142.35,
+    raw_counts: 798350,
+    stability_status: 'stable',
+    sample_count: 10,
+    spread_g: 0.04,
+    stddev_g: 0.01,
+    last_sample_at: '2026-11-29T06:00:00Z',
+    tare_valid: true,
+    tare_offset_counts: 653548.9,
+    calibration_valid: true,
+    calibration_version: 1,
+    calibration_id: 'cal-1',
+    overload_status: 'ok',
+    configured_rate_sps: 10,
+    dt_bcm: 22,
+    sck_bcm: 23,
+    last_error: null,
+  };
+
+  // Partial SSE packet without stability_status or tare_offset_counts should not erase them
+  const partial = normalizeScaleStatus({ reading_g: 142.4, raw_counts: 798400 }, base);
+  assert.equal(partial.reading_g, 142.4);
+  assert.equal(partial.stability_status, 'stable');
+  assert.equal(partial.tare_offset_counts, 653548.9);
+
+  // Boolean stable alias + nested payload should also normalize cleanly
+  const nested = normalizeScaleStatus({ scale: { reading_g: 0, stable: false, connected: true } }, base);
+  assert.equal(nested.reading_g, 0);
+  assert.equal(nested.stability_status, 'unstable');
+  assert.equal(nested.tare_offset_counts, 653548.9);
 });

@@ -11,38 +11,55 @@ export function FooterBar() {
   return (
     <footer className="mt-8 sm:mt-10 pb-20 md:pb-0 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
       {/* Poster-inspired top accent stripe */}
-      <div className="h-1 w-full bg-gradient-to-r from-[#1C232D] via-[#D4942A] to-[#1C232D]" />
+      <div className="h-[3px] w-full bg-gradient-to-r from-[#1C232D] via-[#D4942A] to-[#1C232D]" />
 
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <GeoInformerIcon className="w-9 h-9 shrink-0" />
-          <div className="space-y-0.5 min-w-0">
-            <div className="text-sm font-semibold text-[var(--text-primary)]">
-              GeoInformer AI — Smart Rock Identification and Measurement Station for the Classroom
-            </div>
-            <div className="text-xs text-[var(--text-muted)]">
-              2026–2027 · Semester 1 · Grade 12 · Group 22307 · Sharkya STEM School
-            </div>
-            <div className="text-xs text-[var(--text-muted)]">
-              Keywords: Rock classification · Load cell (HX711) · Raspberry Pi · Image classification · Internet of Things (IoT)
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 sm:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-center">
+          {/* Left: Station Identity & Academic Metadata */}
+          <div className="lg:col-span-5 flex items-start gap-3 min-w-0">
+            <GeoInformerIcon className="w-9 h-9 shrink-0 mt-0.5" />
+            <div className="space-y-1 min-w-0">
+              <div className="text-sm font-bold tracking-tight text-[var(--text-primary)] leading-snug">
+                GeoInformer AI
+                <span className="font-normal text-[var(--text-secondary)]">
+                  {' '}
+                  · Classroom Rock & Mass Station
+                </span>
+              </div>
+              <div className="text-xs font-medium text-[var(--text-secondary)]">
+                Sharkya STEM School · Grade 12 · Group 22307 ·{' '}
+                <span className="whitespace-nowrap">2026–2027 (Sem 1)</span>
+              </div>
+              <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                LiteRT Vision · HX711 · Raspberry Pi · IoT
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap lg:justify-end gap-x-5 gap-y-2 text-xs">
-          {TEAM_MEMBERS.map((member) => (
-            <a
-              key={member.email}
-              href={`mailto:${member.email}`}
-              className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[var(--text-secondary)] hover:text-[var(--ochre)] transition-colors min-w-0"
-            >
-              <Mail className="w-3.5 h-3.5 text-[var(--ochre)] shrink-0" aria-hidden="true" />
-              <span className="font-semibold text-[var(--text-primary)]">{member.name}</span>
-              <span className="font-mono text-[11px] text-[var(--text-muted)] break-all sm:break-normal">
-                {member.email}
-              </span>
-            </a>
-          ))}
+          {/* Right: Balanced 3-Column Team Contacts */}
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
+            {TEAM_MEMBERS.map((member) => (
+              <a
+                key={member.email}
+                href={`mailto:${member.email}`}
+                title={`${member.name} — ${member.email}`}
+                className="group panel-well px-2.5 py-2 flex flex-col gap-0.5 min-w-0 hover:border-[var(--ochre-bright)] transition-colors"
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Mail
+                    className="w-3.5 h-3.5 text-[var(--ochre)] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--ochre)] transition-colors truncate">
+                    {member.name}
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-[var(--text-muted)] truncate">
+                  {member.email}
+                </span>
+              </a>
+            ))}
+          </div>
         </div>
       </div>
     </footer>
