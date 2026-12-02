@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AlertTriangle, Camera, RotateCcw, Scale, Smartphone, X } from 'lucide-react';
 import type {
   CameraSource,
-  PanPreset,
+  HealthPayload,
   ScaleStatus,
   ScanRecord,
   Specimen,
@@ -23,16 +23,15 @@ interface LiveScanViewsProps {
   scan: ScanRecord | null;
   recentScans: ScanRecord[];
   scale: ScaleStatus;
+  cameraStatus: HealthPayload['camera'];
   specimens: Specimen[];
   specimensById: Record<string, Specimen>;
   isCapturing: boolean;
   tareMessage: string | null;
-  panPreset: PanPreset;
   viewMode: 'compare' | 'live_feed';
   cameraSource: CameraSource;
   onChangeViewMode: (mode: 'compare' | 'live_feed') => void;
   onChangeCameraSource: (source: CameraSource) => void;
-  onSelectPanPreset: (preset: PanPreset) => void;
   onSelectScan: (scanId: string) => void;
   onDismissTareMessage: () => void;
   onCapture: () => void;
@@ -67,16 +66,15 @@ export function LiveScanViews({
   scan,
   recentScans,
   scale,
+  cameraStatus,
   specimens,
   specimensById,
   isCapturing,
   tareMessage,
-  panPreset,
   viewMode,
   cameraSource,
   onChangeViewMode,
   onChangeCameraSource,
-  onSelectPanPreset,
   onSelectScan,
   onDismissTareMessage,
   onCapture,
@@ -92,7 +90,9 @@ export function LiveScanViews({
 }: LiveScanViewsProps) {
   const [confirmTareOpen, setConfirmTareOpen] = useState(false);
 
-  const liveMass = formatMassReadout(scale.reading_g, scale.stability_status, scale.connected);
+  const liveMass = formatMassReadout(scale.reading_g, scale.stability_status, scale.connected, {
+    showUnsettledReading: true,
+  });
   const reversedWiring = detectReversedWiring(scale);
   const scanMass = scan ? formatMassReadout(scan.mass.value_g, scan.mass.status) : null;
   const resolved = resolveDisplayedSpecimen(scan, specimensById);
@@ -151,25 +151,38 @@ export function LiveScanViews({
                     : '● Stable'
                   : scale.overload_status === 'overload'
                     ? '✖ Overload'
-                    : (scale.stability_status ?? 'connecting').replace(/_/g, ' ')}
+                    : scale.stability_status === 'unstable'
+                      ? '≈ Settling'
+                      : scale.stability_status === 'warming_up'
+                        ? '◌ Warming up'
+                        : (scale.stability_status ?? 'connecting').replace(/_/g, ' ')}
             </span>
           </div>
 
           <div className="p-4 sm:p-5 space-y-4">
             <div>
-              <div className="font-mono tabular-nums text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
+              <div
+                data-testid="live-scale-mass"
+                className="font-mono tabular-nums text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--text-primary)]"
+              >
                 {liveMass.available && typeof scale.reading_g === 'number' ? (
-                  <>
+                  <span
+                    className={
+                      scale.stability_status !== 'stable' && !reversedWiring
+                        ? 'text-[var(--ochre)]'
+                        : undefined
+                    }
+                  >
                     {scale.reading_g.toFixed(2)}
                     <span className="text-base font-normal text-[var(--text-muted)] ml-1.5">g</span>
-                  </>
+                  </span>
                 ) : (
                   <span className="text-xl text-rose-700 dark:text-rose-400">{liveMass.primary}</span>
                 )}
               </div>
               <p className="text-xs text-[var(--text-muted)] mt-1 font-mono tabular-nums">
                 {liveMass.available
-                  ? `Spread ${typeof scale.spread_g === 'number' ? scale.spread_g.toFixed(3) : '0.000'} g · ${scale.configured_rate_sps ?? 10} SPS · BCM ${scale.dt_bcm}/${scale.sck_bcm}${scale.polarity_inverted ? ' · Inv' : ''}`
+                  ? `${scale.stability_status === 'unstable' ? 'Live settling · ' : scale.stability_status === 'warming_up' ? 'Warming up · ' : ''}Spread ${typeof scale.spread_g === 'number' ? scale.spread_g.toFixed(3) : '0.000'} g · ${scale.configured_rate_sps ?? 10} SPS · BCM ${scale.dt_bcm}/${scale.sck_bcm}${scale.polarity_inverted ? ' · Inv' : ''}`
                   : isDisconnected
                     ? `${liveMass.detail} · DT=BCM ${scale.dt_bcm} / SCK=BCM ${scale.sck_bcm}`
                     : liveMass.detail}
@@ -197,7 +210,9 @@ export function LiveScanViews({
             <div className="text-xs text-[var(--text-secondary)] border-t border-[var(--border-hairline)] pt-3 flex items-center justify-between gap-2">
               <span>
                 {liveMass.available && typeof scale.reading_g === 'number'
-                  ? `Next Pi scan will snapshot ${scale.reading_g.toFixed(2)} g.`
+                  ? scale.stability_status === 'stable'
+                    ? `Next Pi scan will snapshot ${scale.reading_g.toFixed(2)} g.`
+                    : `Live stream (${scale.reading_g.toFixed(2)} g) — hold pan steady before capture.`
                   : isDisconnected
                     ? 'No scale connected — scan proceeds as image-only.'
                     : 'Scale unavailable — scan proceeds as image-only.'}
@@ -339,28 +354,6 @@ export function LiveScanViews({
                 </button>
               </div>
             )}
-
-            {/* Browser Preview Simulator (omitted on physical Pi runtime) */}
-            {!isLiveBackend && (
-              <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs">
-                <label htmlFor="pan-sim-select" className="text-[var(--text-muted)] whitespace-nowrap">
-                  Preview pan sample
-                </label>
-                <select
-                  id="pan-sim-select"
-                  value={panPreset}
-                  onChange={(e) => onSelectPanPreset(e.target.value as PanPreset)}
-                  className="input-control w-full lg:w-auto lg:!h-8 text-xs min-w-0"
-                >
-                  <option value="disconnected">No scale connected (HX711 offline)</option>
-                  <option value="empty">Empty pan (0.00 g)</option>
-                  <option value="pyrite">Pyrite on pan (142.35 g)</option>
-                  <option value="magnetite">Magnetite on pan (218.60 g)</option>
-                  <option value="reversed_wires">Reversed A+ / A- wires (-142.35 g)</option>
-                  <option value="overload">Scale overload / rail fault</option>
-                </select>
-              </div>
-            )}
           </div>
         </section>
 
@@ -382,12 +375,12 @@ export function LiveScanViews({
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               {cameraSource === 'device_camera' ? (
                 <>
-                  Center the rock or mineral inside your phone/tablet viewfinder, check the scale status above, then press{' '}
+                  Center the rock specimen inside your phone/tablet viewfinder, check the scale status above, then press{' '}
                   <span className="font-semibold text-[var(--text-primary)]">Capture (Phone / Tablet Cam)</span>.
                 </>
               ) : (
                 <>
-                  Center the rock or mineral inside the camera framing guide, check the scale status above, then press{' '}
+                  Center the rock specimen right of the pan bolts inside the framing guide, check the scale status above, then press{' '}
                   <span className="font-semibold text-[var(--text-primary)]">Capture Specimen</span>.
                 </>
               )}
@@ -396,7 +389,13 @@ export function LiveScanViews({
               <div>
                 <dt className="text-[var(--text-muted)] font-sans">Camera Stage</dt>
                 <dd className="font-semibold text-[var(--text-primary)] mt-0.5">
-                  {cameraSource === 'device_camera' ? 'Phone / Tablet Cam' : 'OV5647 Ready'}
+                  {cameraSource === 'device_camera'
+                    ? 'Phone / Tablet Cam'
+                    : !isLiveBackend
+                      ? 'Pi Offline'
+                      : cameraStatus.ready
+                        ? 'OV5647 Ready'
+                        : 'OV5647 Fault'}
                 </dd>
               </div>
               <div>
@@ -588,7 +587,7 @@ export function LiveScanViews({
         <VisualComparator
           scan={scan}
           resolved={resolved}
-          panPreset={panPreset}
+          cameraStatus={cameraStatus}
           viewMode={viewMode}
           onChangeViewMode={onChangeViewMode}
           cameraSource={cameraSource}
@@ -603,6 +602,8 @@ export function LiveScanViews({
 
         <SpecimenProfile
           specimen={resolved.specimen}
+          scan={scan}
+          specimensById={specimensById}
           scanKey={scan?.scan_id}
           source={resolved.source}
           mode="full"

@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Cpu,
   HardDrive,
+  History,
   RefreshCw,
   Scale,
   XCircle,
@@ -17,9 +18,14 @@ import type {
   ComponentDiagnostic,
   HealthPayload,
   Hx711ConfigInput,
+  PowerActionResult,
   ScaleCalibrationRecord,
   ScaleStatus,
   ScanRecord,
+  SystemMonitorPayload,
+  WifiConnectInput,
+  WifiStatusPayload,
+  WifiUpdateInput,
 } from '../types';
 import {
   SAFE_PI_BCM_PINS,
@@ -29,6 +35,9 @@ import {
   runComponentDiagnostics,
   validateHx711Config,
 } from '../utils/workstationLogic';
+import { CalibrationHistoryModal } from './CalibrationHistoryModal';
+import { StationControlsPanel } from './StationControlsPanel';
+import { SystemMonitorPanel } from './SystemMonitorPanel';
 
 interface SetupDiagnosticsViewProps {
   backendMode: 'checking' | 'live' | 'offline';
@@ -54,6 +63,13 @@ interface SetupDiagnosticsViewProps {
   onTestHardware?: () => Promise<{ ok: boolean; message: string }>;
   onRunBenchmark?: () => Promise<BenchmarkResult>;
   onCreateBackup?: () => Promise<BackupResult>;
+  onClearCalibrations: (keepActive: boolean) => Promise<{ ok: boolean; message: string }>;
+  onFetchSystemMonitor?: () => Promise<SystemMonitorPayload>;
+  onFetchWifi?: (scan: boolean) => Promise<WifiStatusPayload>;
+  onConnectWifi?: (payload: WifiConnectInput) => Promise<WifiStatusPayload>;
+  onUpdateSavedWifi?: (payload: WifiUpdateInput) => Promise<WifiStatusPayload>;
+  onDeleteSavedWifi?: (profileName: string) => Promise<WifiStatusPayload>;
+  onPowerAction?: (action: 'reboot' | 'poweroff') => Promise<PowerActionResult>;
 }
 
 export function SetupDiagnosticsView({
@@ -73,6 +89,13 @@ export function SetupDiagnosticsView({
   onTestHardware,
   onRunBenchmark,
   onCreateBackup,
+  onClearCalibrations,
+  onFetchSystemMonitor,
+  onFetchWifi,
+  onConnectWifi,
+  onUpdateSavedWifi,
+  onDeleteSavedWifi,
+  onPowerAction,
 }: SetupDiagnosticsViewProps) {
   const [benchmark, setBenchmark] = useState<BenchmarkResult | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
@@ -92,6 +115,7 @@ export function SetupDiagnosticsView({
   const [configFeedback, setConfigFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [testRunSummary, setTestRunSummary] = useState<string | null>(null);
   const [cameraCheckOk, setCameraCheckOk] = useState<boolean | null>(null);
+  const [calHistoryOpen, setCalHistoryOpen] = useState(false);
 
   const [dtBcm, setDtBcm] = useState<number>(scale.dt_bcm ?? 22);
   const [sckBcm, setSckBcm] = useState<number>(scale.sck_bcm ?? 23);
@@ -767,9 +791,9 @@ export function SetupDiagnosticsView({
         </section>
       </div>
 
-      {/* Tare & Calibration + Calibration History */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section ref={calibrationSectionRef} className="lg:col-span-5 panel-card p-4 sm:p-5 space-y-4">
+      {/* Tare & Calibration (with modal Calibration History drawer + Clear button) */}
+      <section ref={calibrationSectionRef} className="panel-card p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Scale className="w-4 h-4 text-[var(--ochre)]" aria-hidden="true" />
             <h2 className="text-sm font-bold text-[var(--text-primary)]">
@@ -777,215 +801,170 @@ export function SetupDiagnosticsView({
             </h2>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div className="panel-well p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[var(--text-primary)]">
-                  Step 1. Empty Platform Tare
-                </span>
-                <span
-                  className={`font-mono text-[11px] font-semibold ${
-                    !scale.connected
-                      ? 'text-rose-700 dark:text-rose-400'
-                      : scale.overload_status === 'overload'
-                        ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-emerald-700 dark:text-emerald-400'
-                  }`}
-                >
-                  {!scale.connected
-                    ? 'No scale connected'
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono tabular-nums text-xs text-[var(--text-muted)]">
+              {activeCalibration
+                ? `Active v${activeCalibration.version} · ${activeCalibration.scale_factor_counts_per_g.toFixed(1)} counts/g`
+                : 'No active calibration'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCalHistoryOpen(true)}
+              className="btn btn-sm btn-secondary"
+            >
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Calibration History ({calibrations.length})</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="panel-well p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Step 1. Empty Platform Tare
+              </span>
+              <span
+                className={`font-mono text-[11px] font-semibold ${
+                  !scale.connected
+                    ? 'text-rose-700 dark:text-rose-400'
                     : scale.overload_status === 'overload'
-                      ? 'Overload'
-                      : 'Scale Connected'}
-                </span>
-              </div>
-              <p className="text-[var(--text-secondary)]">
-                Remove all specimens from the pan. Current raw counts:{' '}
-                <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                  {scale.connected && scale.raw_counts !== null ? scale.raw_counts.toLocaleString() : '—'}
-                </span>
-              </p>
-              <button
-                type="button"
-                onClick={() => void onTare(true, true)}
-                disabled={backendMode !== 'live' || !scale.connected}
-                className="btn btn-md btn-secondary w-full sm:w-auto"
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                }`}
               >
-                Zero / Tare Empty Pan
-              </button>
-              {tareMessage && (
-                <div className="flex items-start justify-between gap-2 text-xs font-medium text-[var(--ochre)] bg-[var(--ochre-soft)] border border-[var(--ochre-border)] rounded-md px-3 py-2">
-                  <span>{tareMessage}</span>
-                  {onDismissTareMessage && (
-                    <button
-                      type="button"
-                      onClick={onDismissTareMessage}
-                      aria-label="Dismiss tare notice"
-                      className="text-[var(--text-muted)] hover:text-[var(--text-primary)] font-bold px-1"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-              )}
+                {!scale.connected
+                  ? 'No scale connected'
+                  : scale.overload_status === 'overload'
+                    ? 'Overload'
+                    : 'Scale Connected'}
+              </span>
             </div>
-
-            <div className="panel-well p-3.5 space-y-2.5">
-              <div className="font-semibold text-[var(--text-primary)]">
-                Step 2. Known Reference Mass
-              </div>
-              <p className="text-[var(--text-secondary)]">
-                Place a known weight (e.g., 100.0 g or 350.0 g) on the pan, wait until stable, then save:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label htmlFor="cal-mass" className="block text-[11px] text-[var(--text-muted)] mb-1">
-                    Known mass (g)
-                  </label>
-                  <input
-                    id="cal-mass"
-                    type="number"
-                    step="0.1"
-                    value={knownMassInput}
-                    onChange={(e) => setKnownMassInput(e.target.value)}
-                    className="input-control w-full font-mono tabular-nums !bg-[var(--bg-surface)]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="cal-note" className="block text-[11px] text-[var(--text-muted)] mb-1">
-                    Operator note
-                  </label>
-                  <input
-                    id="cal-note"
-                    type="text"
-                    value={calNoteInput}
-                    onChange={(e) => setCalNoteInput(e.target.value)}
-                    placeholder="350g brass weight"
-                    className="input-control w-full !bg-[var(--bg-surface)]"
-                  />
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleSubmitCalibration()}
-                disabled={isCalibrating || backendMode !== 'live' || !scale.connected}
-                className="btn btn-md btn-primary w-full sm:w-auto"
-              >
-                {isCalibrating ? 'Saving Calibration...' : 'Save New Calibration Version'}
-              </button>
-            </div>
-
-            {calFeedback && (
-              <div className="space-y-2">
-                <p
-                  className={`text-xs font-semibold ${
-                    calFeedback.ok
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-rose-700 dark:text-rose-400'
-                  }`}
-                >
-                  {calFeedback.message}
-                </p>
-                {calFeedback.reversed && (
+            <p className="text-[var(--text-secondary)]">
+              Remove all specimens from the pan. Current raw counts:{' '}
+              <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
+                {scale.connected && scale.raw_counts !== null ? scale.raw_counts.toLocaleString() : '—'}
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => void onTare(true, true)}
+              disabled={backendMode !== 'live' || !scale.connected}
+              className="btn btn-md btn-secondary w-full sm:w-auto"
+            >
+              Zero / Tare Empty Pan
+            </button>
+            {tareMessage && (
+              <div className="flex items-start justify-between gap-2 text-xs font-medium text-[var(--ochre)] bg-[var(--ochre-soft)] border border-[var(--ochre-border)] rounded-md px-3 py-2">
+                <span>{tareMessage}</span>
+                {onDismissTareMessage && (
                   <button
                     type="button"
-                    onClick={() => void handleQuickInvertPolarity()}
-                    className="btn btn-sm btn-secondary"
+                    onClick={onDismissTareMessage}
+                    aria-label="Dismiss tare notice"
+                    className="text-[var(--text-muted)] hover:text-[var(--text-primary)] font-bold px-1"
                   >
-                    Invert A+ / A- Polarity Now
+                    ×
                   </button>
                 )}
               </div>
             )}
           </div>
-        </section>
 
-        <section className="lg:col-span-7 panel-card p-4 sm:p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[var(--text-primary)]">
-            Calibration History
-          </h2>
-
-          {calibrations.length === 0 ? (
-            <div className="panel-well p-6 text-center text-xs text-[var(--text-muted)]">
-              No calibration records loaded. Connect to the Raspberry Pi station to view or save scale calibrations.
+          <div className="panel-well p-3.5 space-y-2.5">
+            <div className="font-semibold text-[var(--text-primary)]">
+              Step 2. Known Reference Mass
             </div>
-          ) : (
-            <>
-              {/* Mobile Card Stack (< 640px) */}
-              <div className="sm:hidden divide-y divide-[var(--border-hairline)]">
-                {calibrations.map((c) => (
-                  <div key={c.id} className="py-3 first:pt-1 last:pb-1 space-y-1 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-[var(--text-primary)]">v{c.version}</span>
-                      <span
-                        className={
-                          c.active
-                            ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                            : 'text-[var(--text-muted)]'
-                        }
-                      >
-                        {c.active ? 'Active' : 'Archived'}
-                      </span>
-                    </div>
-                    <div className="font-mono tabular-nums text-[var(--text-secondary)]">
-                      Zero {typeof c.zero_offset_counts === 'number' ? c.zero_offset_counts.toFixed(1) : '—'} ·{' '}
-                      {typeof c.scale_factor_counts_per_g === 'number'
-                        ? c.scale_factor_counts_per_g.toFixed(3)
-                        : '—'}{' '}
-                      counts/g
-                    </div>
-                    {c.operator_note && (
-                      <div className="text-[var(--text-muted)]">{c.operator_note}</div>
-                    )}
-                  </div>
-                ))}
+            <p className="text-[var(--text-secondary)]">
+              Place a known weight (e.g., 100.0 g or 350.0 g) on the pan, wait until stable, then save:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="cal-mass" className="block text-[11px] text-[var(--text-muted)] mb-1">
+                  Known mass (g)
+                </label>
+                <input
+                  id="cal-mass"
+                  type="number"
+                  step="0.1"
+                  value={knownMassInput}
+                  onChange={(e) => setKnownMassInput(e.target.value)}
+                  className="input-control w-full font-mono tabular-nums !bg-[var(--bg-surface)]"
+                />
               </div>
+              <div>
+                <label htmlFor="cal-note" className="block text-[11px] text-[var(--text-muted)] mb-1">
+                  Operator note
+                </label>
+                <input
+                  id="cal-note"
+                  type="text"
+                  value={calNoteInput}
+                  onChange={(e) => setCalNoteInput(e.target.value)}
+                  placeholder="350g brass weight"
+                  className="input-control w-full !bg-[var(--bg-surface)]"
+                />
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleSubmitCalibration()}
+              disabled={isCalibrating || backendMode !== 'live' || !scale.connected}
+              className="btn btn-md btn-primary w-full sm:w-auto"
+            >
+              {isCalibrating ? 'Saving Calibration...' : 'Save New Calibration Version'}
+            </button>
+          </div>
+        </div>
 
-              {/* Tablet & Desktop Table (>= 640px) */}
-              <div className="hidden sm:block overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--border-hairline)] text-[var(--text-muted)]">
-                      <th className="py-2 pr-3 font-semibold">Version</th>
-                      <th className="py-2 pr-3 font-semibold">Zero Offset</th>
-                      <th className="py-2 pr-3 font-semibold">Counts / g</th>
-                      <th className="py-2 pr-3 font-semibold">Status</th>
-                      <th className="py-2 font-semibold">Note</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border-hairline)] font-mono tabular-nums">
-                    {calibrations.map((c) => (
-                      <tr key={c.id}>
-                        <td className="py-2.5 pr-3 font-bold text-[var(--text-primary)]">v{c.version}</td>
-                        <td className="py-2.5 pr-3 text-[var(--text-secondary)]">
-                          {typeof c.zero_offset_counts === 'number' ? c.zero_offset_counts.toFixed(1) : '—'}
-                        </td>
-                        <td className="py-2.5 pr-3 text-[var(--text-secondary)]">
-                          {typeof c.scale_factor_counts_per_g === 'number'
-                            ? c.scale_factor_counts_per_g.toFixed(3)
-                            : '—'}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <span
-                            className={
-                              c.active
-                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                                : 'text-[var(--text-muted)]'
-                            }
-                          >
-                            {c.active ? 'Active' : 'Archived'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 font-sans text-[var(--text-secondary)]">{c.operator_note}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+        {calFeedback && (
+          <div className="space-y-2">
+            <p
+              className={`text-xs font-semibold ${
+                calFeedback.ok
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              {calFeedback.message}
+            </p>
+            {calFeedback.reversed && (
+              <button
+                type="button"
+                onClick={() => void handleQuickInvertPolarity()}
+                className="btn btn-sm btn-secondary"
+              >
+                Invert A+ / A- Polarity Now
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* btop-style Pi System Monitor */}
+      <SystemMonitorPanel
+        backendMode={backendMode}
+        health={health}
+        onFetchSystemMonitor={onFetchSystemMonitor}
+      />
+
+      {/* Wi-Fi Network and Pi Reboot / Power Off */}
+      <StationControlsPanel
+        backendMode={backendMode}
+        onFetchWifi={onFetchWifi}
+        onConnectWifi={onConnectWifi}
+        onUpdateSavedWifi={onUpdateSavedWifi}
+        onDeleteSavedWifi={onDeleteSavedWifi}
+        onPowerAction={onPowerAction}
+      />
+
+      <CalibrationHistoryModal
+        open={calHistoryOpen}
+        calibrations={calibrations}
+        backendMode={backendMode}
+        onClose={() => setCalHistoryOpen(false)}
+        onClearHistory={onClearCalibrations}
+      />
 
       {/* Collapsed Maintenance & System Tools */}
       <details className="panel-card p-4 sm:p-5 text-xs">

@@ -1,22 +1,19 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { Smartphone, Upload, X } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react';
+import { Upload, X } from 'lucide-react';
 
 interface TestSpecimenModalProps {
   open: boolean;
   onClose: () => void;
   onUploadFile: (file: File) => void;
-  onCaptureDeviceFile?: (file: File) => void;
 }
 
 export function TestSpecimenModal({
   open,
   onClose,
   onUploadFile,
-  onCaptureDeviceFile,
 }: TestSpecimenModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -29,7 +26,7 @@ export function TestSpecimenModal({
 
   if (!open) return null;
 
-  const processFile = (file: File | undefined, fromCamera = false) => {
+  const processFile = (file: File | undefined) => {
     if (!file) return;
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     if (file.type && !allowed.includes(file.type)) {
@@ -41,20 +38,12 @@ export function TestSpecimenModal({
       return;
     }
     setError(null);
-    if (fromCamera && onCaptureDeviceFile) {
-      onCaptureDeviceFile(file);
-    } else {
-      onUploadFile(file);
-    }
+    onUploadFile(file);
     onClose();
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    processFile(e.target.files?.[0], false);
-  };
-
-  const handleCameraChange = (e: ChangeEvent<HTMLInputElement>) => {
-    processFile(e.target.files?.[0], true);
+    processFile(e.target.files?.[0]);
   };
 
   const handleDrop = (e: DragEvent<HTMLLabelElement>) => {
@@ -67,7 +56,7 @@ export function TestSpecimenModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="test-specimen-title"
+      aria-labelledby="upload-specimen-title"
       onClick={onClose}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70"
     >
@@ -76,13 +65,13 @@ export function TestSpecimenModal({
         className="w-full max-w-lg max-h-[90dvh] flex flex-col panel-card overflow-hidden"
       >
         <div className="panel-ribbon px-4 sm:px-5 py-3 flex items-center justify-between shrink-0">
-          <h2 id="test-specimen-title" className="text-sm font-semibold">
-            Browser Test Bench
+          <h2 id="upload-specimen-title" className="text-sm font-semibold">
+            Upload Specimen Image
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Test Specimen modal"
+            aria-label="Close Upload Specimen modal"
             className="btn btn-icon btn-compact btn-header"
           >
             <X className="w-4 h-4" />
@@ -91,10 +80,9 @@ export function TestSpecimenModal({
 
         <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto">
           <p className="text-[var(--text-secondary)] leading-relaxed">
-            Runs an uploaded JPEG/PNG/WebP through the identical local quality gate and INT8 LiteRT pipeline.
-            Source is tagged <span className="font-mono text-[var(--text-primary)]">browser-upload</span> with{' '}
-            <span className="font-mono text-[var(--text-primary)]">mass: not_applicable</span>. Uploaded images cannot
-            validate physical camera focus or rig lighting.
+            Runs an uploaded JPEG, PNG, or WebP through the Pi quality gate and LiteRT classifier.
+            Source is logged as <span className="font-mono text-[var(--text-primary)]">browser-upload</span> with{' '}
+            <span className="font-mono text-[var(--text-primary)]">mass: not_applicable</span>.
           </p>
 
           <label
@@ -116,26 +104,6 @@ export function TestSpecimenModal({
             </span>
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={handleFileChange} />
           </label>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <button
-              type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              className="btn btn-md btn-primary flex-1"
-            >
-              <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Take Photo with Phone / Tablet Camera</span>
-            </button>
-            <input
-              ref={cameraInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handleCameraChange}
-              className="sr-only"
-              aria-label="Take photo with phone or tablet camera"
-            />
-          </div>
 
           {error && <p className="text-rose-700 dark:text-rose-400 font-semibold">{error}</p>}
         </div>

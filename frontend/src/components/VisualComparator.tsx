@@ -11,7 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { CameraSource, DeviceCameraFacing, PanPreset, ScanRecord } from '../types';
+import type { CameraSource, DeviceCameraFacing, HealthPayload, ScanRecord } from '../types';
 import { captureVideoFrameToFile } from '../utils/cameraCapture';
 import {
   assessDeviceCameraSupport,
@@ -23,7 +23,7 @@ import {
 interface VisualComparatorProps {
   scan: ScanRecord | null;
   resolved: DisplayedSpecimenResolution;
-  panPreset: PanPreset;
+  cameraStatus?: HealthPayload['camera'];
   viewMode: 'compare' | 'live_feed';
   onChangeViewMode: (mode: 'compare' | 'live_feed') => void;
   cameraSource?: CameraSource;
@@ -36,37 +36,10 @@ interface VisualComparatorProps {
   className?: string;
 }
 
-const LIVE_FEED_PREVIEW_BY_PAN: Record<PanPreset, { url: string | null; label: string }> = {
-  disconnected: {
-    url: null,
-    label: 'OV5647 Viewfinder · 1296×972 · Camera standby (no scale connected)',
-  },
-  pyrite: {
-    url: '/assets/specimens/pyrite.jpg',
-    label: 'OV5647 Live Preview · 1296×972 · Center framing nominal',
-  },
-  magnetite: {
-    url: '/assets/specimens/magnetite.jpg',
-    label: 'OV5647 Live Preview · 1296×972 · Low-albedo dark specimen detected',
-  },
-  reversed_wires: {
-    url: '/assets/specimens/pyrite.jpg',
-    label: 'OV5647 Live Preview · 1296×972 · Specimen ready (A+/A- polarity warning)',
-  },
-  empty: {
-    url: null,
-    label: 'OV5647 Live Preview · 1296×972 · Platform empty',
-  },
-  overload: {
-    url: '/assets/specimens/pyrite.jpg',
-    label: 'OV5647 Live Preview · 1296×972 · Camera ready (scale overloaded)',
-  },
-};
-
 export function VisualComparator({
   scan,
   resolved,
-  panPreset,
+  cameraStatus,
   viewMode,
   onChangeViewMode,
   cameraSource = 'pi_rig',
@@ -83,6 +56,9 @@ export function VisualComparator({
   const [dragOrigin, setDragOrigin] = useState({ x: 0, y: 0 });
   const [expanded, setExpanded] = useState(false);
 
+  const [piStreamStatus, setPiStreamStatus] = useState<'connecting' | 'active' | 'unavailable'>('connecting');
+  const [piStreamEpoch, setPiStreamEpoch] = useState(0);
+
   const [facingMode, setFacingMode] = useState<DeviceCameraFacing>('environment');
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
@@ -95,6 +71,13 @@ export function VisualComparator({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (viewMode === 'live_feed' && cameraSource === 'pi_rig' && isLiveBackend && cameraStatus?.ready) {
+      setPiStreamStatus('connecting');
+      setPiStreamEpoch((e) => e + 1);
+    }
+  }, [viewMode, cameraSource, isLiveBackend, cameraStatus?.ready]);
 
   const stopDeviceStream = useCallback(() => {
     if (streamRef.current) {
@@ -276,8 +259,6 @@ export function VisualComparator({
     setPan({ x: 0, y: 0 });
   };
 
-  const liveStage = LIVE_FEED_PREVIEW_BY_PAN[panPreset];
-
   const renderCompareGrid = (frameHeight: string) => {
     if (!scan) {
       return (
@@ -371,8 +352,8 @@ export function VisualComparator({
                 </p>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   {scan.decision_status === 'unknown_specimen'
-                    ? 'Prediction confidence fell below the 35% open-set gate. A reference image is withheld so an unverified match is never implied.'
-                    : 'Frame rejected by image quality gate. Retake the capture before comparing against a reference specimen.'}
+                    ? 'Prediction confidence fell below the 35% open-set gate. A reference rock plate is withheld so an unverified identification is never implied.'
+                    : 'Frame rejected by image quality gate. Retake the capture before comparing against a reference rock.'}
                 </p>
                 {scan.predicted_name && scan.top1_score !== null && (
                   <p className="text-xs font-mono text-[var(--text-muted)] tabular-nums">
@@ -502,8 +483,12 @@ export function VisualComparator({
                       ? 'Requesting device camera access...'
                       : 'Direct photo capture ready'
                   : isLiveBackend
-                    ? 'OV5647 On-Demand · 1296×972 · Ready for Capture'
-                    : liveStage.label}
+                    ? cameraStatus?.ready
+                      ? piStreamStatus === 'active'
+                        ? `OV5647 Live MJPEG · ${cameraStatus.resolution.join('×')}`
+                        : `OV5647 Ready · ${cameraStatus.resolution.join('×')}`
+                      : `OV5647 Offline (${cameraStatus?.error ?? 'not detected'})`
+                    : 'Pi Station Offline'}
               </span>
             </div>
 
@@ -654,28 +639,65 @@ export function VisualComparator({
               </div>
             ) : (
               <div
-                className={`relative ${heightClass} w-full overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-well)] p-2 flex items-center justify-center`}
+                className={`relative ${heightClass} w-full overflow-hidden rounded-md border border-[var(--border-hairline)] bg-neutral-950/90 p-2 flex items-center justify-center`}
               >
-                {isLiveBackend ? (
-                  <p className="relative z-10 text-xs text-[var(--text-muted)] text-center max-w-sm px-3 py-1.5 rounded bg-[var(--bg-well)]/90">
-                    OV5647 captures a full-frame still when you press Capture Specimen. Center your rock inside the frame.
+                {!isLiveBackend ? (
+                  <p className="relative z-10 text-xs text-neutral-300 text-center max-w-sm px-4">
+                    Pi station offline — connect to http://pi.local:8000 (or your HTTPS URL) to view the live OV5647 camera feed.
                   </p>
-                ) : liveStage.url ? (
-                  <img
-                    src={liveStage.url}
-                    alt="Live camera stage preview"
-                    referrerPolicy="no-referrer"
-                    className="max-h-full max-w-full object-contain rounded bg-white shadow-xs select-none"
-                  />
+                ) : !cameraStatus?.ready ? (
+                  <p className="relative z-10 text-xs text-rose-300 text-center max-w-sm px-4">
+                    {cameraStatus?.error || 'Pi OV5647 camera not detected or not ready.'}
+                  </p>
+                ) : isCapturing ? (
+                  <p className="relative z-10 text-xs text-neutral-200 text-center px-4">
+                    Capturing full-frame specimen...
+                  </p>
                 ) : (
-                  <p className="text-xs text-[var(--text-muted)] text-center max-w-sm px-4">
-                    {panPreset === 'disconnected'
-                      ? 'Camera viewfinder ready — place a specimen inside the center guide ring (scale offline; scan runs in image-only mode).'
-                      : 'Empty weighing platform — place a specimen inside the center framing guide before capturing.'}
-                  </p>
+                  <>
+                    <img
+                      key={piStreamEpoch}
+                      src={`/api/camera/stream?t=${piStreamEpoch}`}
+                      alt="Live Pi OV5647 camera feed"
+                      onLoad={() => setPiStreamStatus('active')}
+                      onError={() => setPiStreamStatus('unavailable')}
+                      className={`max-h-full max-w-full object-contain rounded select-none ${
+                        piStreamStatus === 'active' ? 'block' : 'hidden'
+                      }`}
+                    />
+                    {piStreamStatus === 'active' && (
+                      <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded bg-black/70 px-2.5 py-1 text-[11px] font-mono text-white">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                        LIVE · {cameraStatus.model}
+                      </span>
+                    )}
+                    {piStreamStatus === 'connecting' && (
+                      <p className="relative z-10 text-xs text-neutral-300 text-center px-4">
+                        Connecting to Pi OV5647 live stream...
+                      </p>
+                    )}
+                    {piStreamStatus === 'unavailable' && (
+                      <div className="relative z-10 text-center max-w-sm px-4 space-y-2.5">
+                        <p className="text-xs text-neutral-200 leading-relaxed">
+                          Pi live stream endpoint (<span className="font-mono">/api/camera/stream</span>) is not running yet. Capture Specimen still works for full-frame stills.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPiStreamStatus('connecting');
+                            setPiStreamEpoch((e) => e + 1);
+                          }}
+                          className="btn btn-sm btn-header"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Retry Live Feed</span>
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="w-40 h-40 border border-dashed border-[#D4942A]/75 rounded-lg" />
+                  <div className="w-40 h-40 border border-dashed border-[#E2A43B]/80 rounded-lg" />
                 </div>
               </div>
             )}

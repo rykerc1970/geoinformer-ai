@@ -38,7 +38,7 @@ def test_quality_gate_rejects_dark_and_overexposed_and_blank() -> None:
 
 def test_quality_gate_rejects_heavy_blur_and_accepts_sharp_reference() -> None:
     cfg = GeoPiConfig.from_env()
-    ref_path = cfg.references_dir / "magnetite.jpg"
+    ref_path = cfg.references_dir / "obsidian.jpg"
     with Image.open(ref_path) as im:
         sharp_report = evaluate_pil_image(im, cfg)
         assert sharp_report.passed, f"Expected sharp reference to pass, got {sharp_report}"

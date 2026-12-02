@@ -1,22 +1,23 @@
 {
-  "calibration_version": "cal-v1.0.0",
+  "calibration_version": "cal-rocks16-v8c",
   "calibrated_on": {
-    "in_scope_samples": 470,
-    "out_of_scope_samples": 1250
+    "validation_samples": 450,
+    "method": "nll_temperature_scaling_val + selective threshold sweep"
   },
+  "temperature": 1.0596,
+  "dual_view_weights": [
+    0.55,
+    0.45
+  ],
   "thresholds": {
-    "accept_min_top1": 0.62,
-    "accept_min_margin": 0.06,
+    "accept_min_top1": 0.68,
+    "accept_min_margin": 0.0,
     "unknown_max_top1": 0.35
   },
   "calibration_metrics": {
-    "unknown_max_top1": 0.35,
-    "accept_min_top1": 0.62,
-    "accept_min_margin": 0.06,
-    "cal_coverage": 0.3851063829787234,
-    "cal_selective_accuracy": 0.9337016574585635,
-    "cal_oos_false_accept_rate": 0.1504,
-    "cal_oos_unknown_rate": 0.452,
-    "score": 2.4464248736334784
-  }
+    "val_selective_accuracy": 0.8878,
+    "test_selective_accuracy": 0.8615,
+    "test_selective_coverage": 0.4333
+  },
+  "notes": "accept_min_margin is 0.0 because the v8c threshold sweep used top-1 probability only. OOS rejection was not recorded for v8c. Probabilities are temperature-scaled before thresholding."
 }

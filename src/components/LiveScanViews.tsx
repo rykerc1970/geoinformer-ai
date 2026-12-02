@@ -375,12 +375,12 @@ export function LiveScanViews({
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               {cameraSource === 'device_camera' ? (
                 <>
-                  Center the rock or mineral inside your phone/tablet viewfinder, check the scale status above, then press{' '}
+                  Center the rock specimen inside your phone/tablet viewfinder, check the scale status above, then press{' '}
                   <span className="font-semibold text-[var(--text-primary)]">Capture (Phone / Tablet Cam)</span>.
                 </>
               ) : (
                 <>
-                  Center the rock or mineral inside the camera framing guide, check the scale status above, then press{' '}
+                  Center the rock specimen right of the pan bolts inside the framing guide, check the scale status above, then press{' '}
                   <span className="font-semibold text-[var(--text-primary)]">Capture Specimen</span>.
                 </>
               )}
@@ -602,6 +602,8 @@ export function LiveScanViews({
 
         <SpecimenProfile
           specimen={resolved.specimen}
+          scan={scan}
+          specimensById={specimensById}
           scanKey={scan?.scan_id}
           source={resolved.source}
           mode="full"

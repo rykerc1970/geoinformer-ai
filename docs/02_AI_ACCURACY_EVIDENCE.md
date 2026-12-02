@@ -1,3 +1,5 @@
+> **Archived (v7 model).** This document describes the earlier 7-rock + 7-mineral + 2-triage model, now in `model_release_archive_v7/`. The live model is rocks-16 v8c: see `06_ML_TEACHING_GUIDE.md` and `07_V8C_RESULTS_AND_HONEST_NOTES.md`.
+
 # 2. Evidence of AI Model Accuracy (>= 80% Design Requirement)
 
 All metrics below are recorded in `model_release/evaluation_report.json` and `model_release/calibration.json` on the **474 untouched test images** and **1,250 untouched out-of-scope (OOS) test images**.

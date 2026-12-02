@@ -352,8 +352,8 @@ export function VisualComparator({
                 </p>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   {scan.decision_status === 'unknown_specimen'
-                    ? 'Prediction confidence fell below the 35% open-set gate. A reference image is withheld so an unverified match is never implied.'
-                    : 'Frame rejected by image quality gate. Retake the capture before comparing against a reference specimen.'}
+                    ? 'Prediction confidence fell below the 35% open-set gate. A reference rock plate is withheld so an unverified identification is never implied.'
+                    : 'Frame rejected by image quality gate. Retake the capture before comparing against a reference rock.'}
                 </p>
                 {scan.predicted_name && scan.top1_score !== null && (
                   <p className="text-xs font-mono text-[var(--text-muted)] tabular-nums">

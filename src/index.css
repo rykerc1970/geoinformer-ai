@@ -55,7 +55,7 @@
 
 @layer base {
   html {
-    font-size: 15px;
+    font-size: clamp(13.5px, calc(12.5px + 0.2vw), 16px);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;

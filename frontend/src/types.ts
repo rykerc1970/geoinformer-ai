@@ -1,5 +1,3 @@
-export type DraftId = 'draft1' | 'draft2' | 'draft3';
-
 export type NavTab = 'live' | 'history' | 'atlas' | 'setup';
 
 export type CameraSource = 'pi_rig' | 'device_camera';
@@ -17,18 +15,27 @@ export type DecisionStatus =
 
 export type VerificationStatus = 'unverified' | 'confirmed' | 'corrected' | 'rejected';
 
+export type RockCategory = 'igneous' | 'sedimentary' | 'metamorphic';
+
 export interface SpecimenLookalike {
   name: string;
+  specimen_number?: string;
+  category?: string;
   difference: string;
 }
 
 export interface Specimen {
   id: string;
   name: string;
-  category: 'rock' | 'mineral_ore' | 'visual_triage';
+  category: RockCategory;
+  rock_subtype?: string;
   description: string;
+  formation_process?: string;
   chemical_formula: string | null;
   composition_notes: string;
+  mineral_composition?: string;
+  texture?: string;
+  grain_size?: string;
   mohs_hardness_min: number | null;
   mohs_hardness_max: number | null;
   specific_gravity_min: number | null;
@@ -49,19 +56,19 @@ export interface Specimen {
   reference_image_attribution: string;
 }
 
-export type PanPreset =
-  | 'disconnected'
-  | 'empty'
-  | 'pyrite'
-  | 'magnetite'
-  | 'reversed_wires'
-  | 'overload';
-
 export interface ScaleStatus {
   connected: boolean;
   reading_g: number | null;
   raw_counts: number | null;
-  stability_status: 'stable' | 'unstable' | 'overload' | 'disconnected' | 'needs_tare' | 'needs_calibration';
+  stability_status:
+    | 'stable'
+    | 'unstable'
+    | 'warming_up'
+    | 'overload'
+    | 'disconnected'
+    | 'needs_tare'
+    | 'needs_calibration'
+    | 'uncalibrated';
   sample_count: number;
   spread_g: number | null;
   stddev_g: number | null;
@@ -272,3 +279,102 @@ export interface HealthPayload {
     sqlite_integrity: string;
   };
 }
+
+export interface SystemProcessInfo {
+  pid: number;
+  name: string;
+  cpu_percent: number;
+  mem_percent: number;
+  mem_mb: number;
+}
+
+export interface SystemNetInterface {
+  name: string;
+  ip: string | null;
+  rx_kb: number | null;
+  tx_kb: number | null;
+}
+
+export interface SystemMonitorPayload {
+  collected_at: string;
+  hostname: string;
+  uptime_seconds: number | null;
+  cpu_percent: number | null;
+  cpu_per_core: number[];
+  cpu_temp_c: number | null;
+  cpu_freq_mhz: number | null;
+  load_avg: [number, number, number] | null;
+  throttled_raw: string | null;
+  undervoltage_now: boolean;
+  throttled_now: boolean;
+  mem_total_mb: number | null;
+  mem_used_mb: number | null;
+  mem_available_mb: number | null;
+  mem_percent: number | null;
+  swap_total_mb: number | null;
+  swap_used_mb: number | null;
+  disk_total_gb: number | null;
+  disk_used_gb: number | null;
+  disk_free_gb: number | null;
+  disk_percent: number | null;
+  net_interfaces: SystemNetInterface[];
+  processes: SystemProcessInfo[];
+}
+
+export interface WifiNetwork {
+  ssid: string;
+  signal: number;
+  security: string;
+  in_use: boolean;
+}
+
+export interface SavedWifiProfile {
+  name: string;
+  ssid: string;
+  autoconnect: boolean;
+  priority: number;
+  in_use: boolean;
+}
+
+export interface WifiConnectInput {
+  ssid?: string;
+  password?: string;
+  profile_name?: string;
+  hidden?: boolean;
+  autoconnect?: boolean;
+}
+
+export interface WifiUpdateInput {
+  profile_name: string;
+  ssid?: string;
+  password?: string;
+  autoconnect?: boolean;
+  priority?: number;
+}
+
+export interface WifiStatusPayload {
+  available: boolean;
+  interface: string;
+  connected: boolean;
+  ssid: string | null;
+  ip_address: string | null;
+  signal_percent: number | null;
+  frequency_mhz: number | null;
+  networks: WifiNetwork[];
+  saved_networks?: SavedWifiProfile[];
+  error: string | null;
+}
+
+export interface PowerActionResult {
+  ok: boolean;
+  action: 'reboot' | 'poweroff';
+  message: string;
+}
+
+export interface ClearCalibrationHistoryResult {
+  cleared: boolean;
+  deleted_count: number;
+  active: ScaleCalibrationRecord | null;
+  history: ScaleCalibrationRecord[];
+}
+

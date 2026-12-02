@@ -1,11 +1,20 @@
 {
-  "preprocessing_version": "pp-v1.0.0",
+  "preprocessing_version": "pp-roi-v4",
+  "pipeline": "roi_dual_view",
   "input_size": 224,
   "channels": 3,
   "color_order": "RGB",
-  "resize_mode": "center_square_crop_bilinear",
+  "resize_mode": "white_pan_roi_crop_bilinear",
   "float_scale": 0.00784313725490196,
   "float_offset": -1.0,
+  "dual_view": {
+    "enabled": true,
+    "weights": [
+      0.55,
+      0.45
+    ],
+    "inner_crop_margin": 0.14
+  },
   "quantization": {
     "input_dtype": "int8",
     "input_scale": 0.007843137718737125,

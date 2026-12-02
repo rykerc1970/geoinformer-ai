@@ -1,3 +1,5 @@
+> **Archived (v7 model).** This document describes the earlier 7-rock + 7-mineral + 2-triage model, now in `model_release_archive_v7/`. The live model is rocks-16 v8c: see `06_ML_TEACHING_GUIDE.md` and `07_V8C_RESULTS_AND_HONEST_NOTES.md`.
+
 # 1. Dataset Overview & Machine/Deep Learning Evaluation Rubric
 
 ## Dataset Summary (Simple Overview)

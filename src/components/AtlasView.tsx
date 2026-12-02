@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowUp, HelpCircle } from 'lucide-react';
 import type { Specimen } from '../types';
+import { formatRockCategoryLabel } from '../utils/workstationLogic';
 import { SpecimenProfile } from './SpecimenProfile';
 
 interface AtlasViewProps {
@@ -8,13 +9,13 @@ interface AtlasViewProps {
 }
 
 export function AtlasView({ specimens }: AtlasViewProps) {
-  const [category, setCategory] = useState<'all' | 'rock' | 'mineral_ore' | 'visual_triage'>('all');
-  const [selectedId, setSelectedId] = useState<string>(specimens[11]?.id || specimens[0]?.id);
+  const [category, setCategory] = useState<'all' | 'igneous' | 'sedimentary' | 'metamorphic'>('all');
+  const [selectedId, setSelectedId] = useState<string>(specimens[0]?.id || 'granite');
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
   const visible = specimens.filter((s) => category === 'all' || s.category === category);
-  const selected = specimens.find((s) => s.id === selectedId) ?? specimens[0];
+  const selected = visible.find((s) => s.id === selectedId) ?? visible[0] ?? specimens[0];
 
   const handleSelectSpecimen = (id: string) => {
     setSelectedId(id);
@@ -30,10 +31,10 @@ export function AtlasView({ specimens }: AtlasViewProps) {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-            Specimen Atlas (16 Supported Classes)
+            Rock Atlas (16 Supported Classes)
           </h1>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Curated visual references, diagnostic properties, and lookalike distinctions
+            Igneous, sedimentary, and metamorphic references with mineral composition, origin, and lab kit lookalikes
           </p>
         </div>
 
@@ -41,9 +42,9 @@ export function AtlasView({ specimens }: AtlasViewProps) {
           <div className="inline-flex items-center gap-1 p-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] min-w-max">
             {[
               { id: 'all', label: 'All (16)' },
-              { id: 'rock', label: 'Rocks (7)' },
-              { id: 'mineral_ore', label: 'Minerals & Ores (7)' },
-              { id: 'visual_triage', label: 'Triage (2)' },
+              { id: 'igneous', label: 'Igneous (6)' },
+              { id: 'sedimentary', label: 'Sedimentary (6)' },
+              { id: 'metamorphic', label: 'Metamorphic (4)' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -94,11 +95,8 @@ export function AtlasView({ specimens }: AtlasViewProps) {
                     Mohs {sp.mohs_hardness_min ?? '?'}–{sp.mohs_hardness_max ?? '?'}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
-                    {sp.category === 'rock'
-                      ? 'Rock'
-                      : sp.category === 'mineral_ore'
-                        ? 'Mineral & Ore'
-                        : 'Visual Triage'}
+                    {formatRockCategoryLabel(sp.category)}
+                    {sp.rock_subtype ? ` · ${sp.rock_subtype}` : ''}
                   </div>
                 </div>
               </button>
@@ -166,13 +164,14 @@ export function AtlasView({ specimens }: AtlasViewProps) {
             <HelpCircle className="w-5 h-5 text-[var(--ochre)] shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-1 text-xs text-[var(--text-secondary)]">
               <h2 className="font-bold text-[var(--text-primary)]">
-                Out of Scope / Unknown Specimen Policy
+                Out of Scope / Unknown Rock Policy
               </h2>
               <p className="leading-relaxed">
-                Specimens outside the 16 supported classes (or low-confidence dark rocks such as fine-grained magnetite vs
-                basalt below the calibrated 35% open-set floor) are flagged as{' '}
-                <span className="font-mono font-semibold text-[var(--text-primary)]">unknown_specimen</span> rather than
-                forcing an overconfident guess. Verify physically with streak, magnet, and hardness checks.
+                Lab-kit varieties outside the 16 primary rock classes (such as pegmatite, breccia, quartzite, or
+                phyllite below the calibrated 35% open-set floor) are flagged as{' '}
+                <span className="font-mono font-semibold text-[var(--text-primary)]">unknown_specimen</span> instead of
+                forcing a guess. The primary CNN classifies the 16 rock types independently, while lookalike notes remain
+                advisory for physical hand-lens, acid, and hardness checks.
               </p>
             </div>
           </section>

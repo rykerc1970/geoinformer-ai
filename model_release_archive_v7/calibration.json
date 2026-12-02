@@ -1,0 +1,22 @@
+{
+  "calibration_version": "cal-v1.0.0",
+  "calibrated_on": {
+    "in_scope_samples": 470,
+    "out_of_scope_samples": 1250
+  },
+  "thresholds": {
+    "accept_min_top1": 0.62,
+    "accept_min_margin": 0.06,
+    "unknown_max_top1": 0.35
+  },
+  "calibration_metrics": {
+    "unknown_max_top1": 0.35,
+    "accept_min_top1": 0.62,
+    "accept_min_margin": 0.06,
+    "cal_coverage": 0.3851063829787234,
+    "cal_selective_accuracy": 0.9337016574585635,
+    "cal_oos_false_accept_rate": 0.1504,
+    "cal_oos_unknown_rate": 0.452,
+    "score": 2.4464248736334784
+  }
+}

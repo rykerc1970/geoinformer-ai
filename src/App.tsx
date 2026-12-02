@@ -720,6 +720,41 @@ export default function App() {
     }
   };
 
+  const handleClearCalibrations = async (
+    keepActive: boolean
+  ): Promise<{ ok: boolean; message: string }> => {
+    if (backendMode !== 'live') {
+      setCalibrations((prev) => (keepActive ? prev.filter((c) => c.active) : []));
+      return { ok: true, message: 'Cleared local calibration records.' };
+    }
+    try {
+      const res = await api.clearScaleCalibrationHistory(keepActive);
+      const nextHist =
+        Array.isArray(res.history) && res.history.length > 0
+          ? res.history
+          : res.active
+            ? [res.active]
+            : [];
+      setCalibrations(nextHist);
+      const scaleRes = await api.getScaleStatus().catch(() => null);
+      if (scaleRes) {
+        setScale((prev) => normalizeScaleStatus(scaleRes, prev));
+      }
+      return {
+        ok: true,
+        message: `Removed ${res.deleted_count} calibration record(s).`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message:
+          err instanceof ApiError
+            ? err.detail
+            : 'Failed to clear calibration history on Raspberry Pi.',
+      };
+    }
+  };
+
   const handleDeleteScan = async (scanId: string) => {
     setActionError(null);
     if (backendMode === 'live') {
@@ -903,6 +938,23 @@ export default function App() {
               onTestHardware={handleTestHardware}
               onRunBenchmark={isLiveBackend ? () => api.runBenchmark(20) : undefined}
               onCreateBackup={isLiveBackend ? () => api.createBackup() : undefined}
+              onClearCalibrations={handleClearCalibrations}
+              onFetchSystemMonitor={isLiveBackend ? () => api.getSystemMonitor() : undefined}
+              onFetchWifi={isLiveBackend ? (scan) => api.getWifiStatus(scan) : undefined}
+              onConnectWifi={
+                isLiveBackend ? (payload) => api.connectWifi(payload) : undefined
+              }
+              onUpdateSavedWifi={
+                isLiveBackend ? (payload) => api.updateSavedWifi(payload) : undefined
+              }
+              onDeleteSavedWifi={
+                isLiveBackend ? (profileName) => api.deleteSavedWifi(profileName) : undefined
+              }
+              onPowerAction={
+                isLiveBackend
+                  ? (action) => api.runPowerAction(action, 'CONFIRM_POWER_ACTION')
+                  : undefined
+              }
             />
           )}
         </TabErrorBoundary>

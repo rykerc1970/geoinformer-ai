@@ -28,10 +28,10 @@ def _sample_scan(scan_id: str, idemp: str, mass_g: float | None, mass_status: st
         "idempotency_key": idemp,
         "created_at": created_at,
         "source": "pi-camera" if mass_status != "not_applicable" else "browser-upload",
-        "predicted_specimen_id": "pyrite",
+        "predicted_specimen_id": "basalt",
         "predicted_name": "Pyrite",
         "top1_score": 0.91,
-        "runner_up_specimen_id": "galena",
+        "runner_up_specimen_id": "granite",
         "runner_up_name": "Galena",
         "runner_up_score": 0.04,
         "decision_status": "accepted_prediction",
@@ -92,10 +92,10 @@ def test_database_wal_idempotency_verification_csv_and_backup_restore(tmp_path: 
     assert row2["id"] == "scan-1"
     assert row2["sample_mass_g"] == 142.35
 
-    upd, ev_upd = db.update_verification("scan-1", "corrected", "calcite", "Confirmed calcite")
+    upd, ev_upd = db.update_verification("scan-1", "corrected", "limestone", "Confirmed limestone")
     assert upd is not None and ev_upd is not None
-    assert upd["predicted_specimen_id"] == "pyrite"
-    assert upd["corrected_specimen_id"] == "calcite"
+    assert upd["predicted_specimen_id"] == "basalt"
+    assert upd["corrected_specimen_id"] == "limestone"
 
     s2 = _sample_scan("scan-2", "key-2", None, "not_applicable", "2026-11-28T05:01:00+00:00")
     db.create_scan_with_event(s2, "scan:created", {"scan_id": "scan-2"})

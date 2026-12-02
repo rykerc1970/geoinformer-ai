@@ -1,15 +1,21 @@
 import type {
   BackupResult,
   BenchmarkResult,
+  ClearCalibrationHistoryResult,
   HealthPayload,
   Hx711ConfigInput,
+  PowerActionResult,
   ScaleCalibrationPayload,
   ScaleCalibrationRecord,
   ScaleStatus,
   ScanListResponse,
   ScanRecord,
   SpecimenListResponse,
+  SystemMonitorPayload,
   VerificationStatus,
+  WifiConnectInput,
+  WifiStatusPayload,
+  WifiUpdateInput,
 } from './types';
 
 export class ApiError extends Error {
@@ -198,6 +204,55 @@ export const api = {
   async createBackup(): Promise<BackupResult> {
     return requestJson<BackupResult>('/api/admin/backup', {
       method: 'POST',
+    });
+  },
+
+  async clearScaleCalibrationHistory(keepActive = true): Promise<ClearCalibrationHistoryResult> {
+    return requestJson<ClearCalibrationHistoryResult>(
+      `/api/scale/calibration?keep_active=${keepActive ? 'true' : 'false'}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  async getSystemMonitor(): Promise<SystemMonitorPayload> {
+    return requestJson<SystemMonitorPayload>('/api/admin/system');
+  },
+
+  async getWifiStatus(scan = false): Promise<WifiStatusPayload> {
+    return requestJson<WifiStatusPayload>(`/api/admin/wifi?scan=${scan ? 'true' : 'false'}`);
+  },
+
+  async connectWifi(payload: WifiConnectInput): Promise<WifiStatusPayload> {
+    return requestJson<WifiStatusPayload>('/api/admin/wifi/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateSavedWifi(payload: WifiUpdateInput): Promise<WifiStatusPayload> {
+    return requestJson<WifiStatusPayload>('/api/admin/wifi/saved', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteSavedWifi(profileName: string): Promise<WifiStatusPayload> {
+    return requestJson<WifiStatusPayload>(
+      `/api/admin/wifi/saved?name=${encodeURIComponent(profileName)}`,
+      { method: 'DELETE' }
+    );
+  },
+
+  async runPowerAction(
+    action: 'reboot' | 'poweroff',
+    confirm: 'CONFIRM_POWER_ACTION'
+  ): Promise<PowerActionResult> {
+    return requestJson<PowerActionResult>('/api/admin/power', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, confirm }),
     });
   },
 };

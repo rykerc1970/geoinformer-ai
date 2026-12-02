@@ -46,7 +46,7 @@ def _make_test_app(tmp_path: Path):
     now = time.monotonic()
     for _ in range(10):
         scale.process_sample(775000, "ok", sample_mono=now)  # 125.0 g stable
-    cam = MockCameraService(cfg.references_dir / "magnetite.jpg")
+    cam = MockCameraService(cfg.references_dir / "obsidian.jpg")
     app = create_app(cfg=cfg, camera=cam, scale=scale, start_hardware=False)
     app.state.db.save_calibration(cal)
     return app, scale
@@ -67,7 +67,7 @@ def test_full_api_workflow_and_idempotency(tmp_path: Path) -> None:
         assert c1.status_code == 201
         d1 = c1.json()
         assert d1["source"] == "pi-camera"
-        assert d1["predicted_class_id"] == "magnetite"
+        assert d1["predicted_class_id"] == "obsidian"
         assert d1["mass"]["value_g"] == 125.0
         assert d1["mass"]["status"] == "stable"
         assert d1["mass"]["calibration_version"] == 1
@@ -82,7 +82,7 @@ def test_full_api_workflow_and_idempotency(tmp_path: Path) -> None:
         assert c1_retry.json()["mass"]["value_g"] == 125.0
 
         # 3. Browser upload -> mass must be not_applicable
-        ref_bytes = (GeoPiConfig.from_env().references_dir / "fossil_bearing_material.jpg").read_bytes()
+        ref_bytes = (GeoPiConfig.from_env().references_dir / "coal.jpg").read_bytes()
         u1 = client.post(
             "/api/scans/test-image",
             files={"file": ("fossil.jpg", ref_bytes, "image/jpeg")},
@@ -114,11 +114,11 @@ def test_full_api_workflow_and_idempotency(tmp_path: Path) -> None:
         # 6. Verification & CSV export
         v = client.patch(
             f"/api/scans/{d1['scan_id']}/verification",
-            json={"user_verification_status": "confirmed", "notes": "Verified magnetite"},
+            json={"user_verification_status": "confirmed", "notes": "Verified obsidian"},
         )
         assert v.status_code == 200
         assert v.json()["user_verification"]["status"] == "confirmed"
-        assert v.json()["predicted_class_id"] == "magnetite"
+        assert v.json()["predicted_class_id"] == "obsidian"
 
         csv_res = client.get("/api/export.csv")
         assert csv_res.status_code == 200

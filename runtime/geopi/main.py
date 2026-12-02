@@ -340,7 +340,7 @@ def create_app(
     def run_benchmark(runs: int = Query(default=20, ge=5, le=100)) -> dict:
         if pipeline.is_busy():
             raise HTTPException(status_code=409, detail="Scanner is currently busy.")
-        ref_path = kb.get_reference_image_path("magnetite")
+        ref_path = kb.get_reference_image_path("obsidian")
         if ref_path is None:
             raise HTTPException(status_code=500, detail="Reference image missing for benchmark.")
         from PIL import Image

@@ -3,17 +3,22 @@ import assert from 'node:assert/strict';
 import {
   assessDeviceCameraSupport,
   buildDeviceCameraConstraints,
+  buildFallbackSystemMonitor,
   buildRetrainManifestCsv,
   buildScanImageFilename,
   buildScansCsv,
+  buildAdvisoryLookalikes,
   computeCalibrationFactor,
   computeMassFromCounts,
+  computeScalePollIntervalMs,
   computeScaledCaptureDimensions,
   detectReversedWiring,
   evaluateScaleTare,
   filterAndSortScans,
   formatMassReadout,
+  formatRockCategoryLabel,
   formatScanSourceLabel,
+  formatUptimeDuration,
   isRetrainCandidate,
   normalizeHealthPayload,
   normalizeScaleStatus,
@@ -25,6 +30,8 @@ import {
   selectRetrainCandidates,
   selectScansForExport,
   shouldShowReferenceImage,
+  sortSavedWifiProfiles,
+  sortWifiNetworks,
   validateHx711Config,
 } from './workstationLogic';
 import type { HealthPayload, ScaleStatus, ScanRecord, Specimen } from '../types';
@@ -36,15 +43,15 @@ const makeScan = (overrides: Partial<ScanRecord> = {}): ScanRecord => ({
   source: 'pi-camera',
   decision_status: 'accepted_prediction',
   rejection_reason: null,
-  predicted_class_id: 'pyrite',
-  predicted_name: 'Pyrite',
+  predicted_class_id: 'basalt',
+  predicted_name: 'Basalt',
   top1_score: 0.918,
-  runner_up_class_id: 'galena',
-  runner_up_name: 'Galena',
+  runner_up_class_id: 'obsidian',
+  runner_up_name: 'Obsidian',
   runner_up_score: 0.0469,
-  captured_image_url: '/assets/specimens/pyrite.jpg',
-  thumbnail_url: '/assets/specimens/pyrite.jpg',
-  reference_image_url: '/assets/specimens/pyrite.jpg',
+  captured_image_url: '/assets/specimens/basalt.jpg',
+  thumbnail_url: '/assets/specimens/basalt.jpg',
+  reference_image_url: '/assets/specimens/basalt.jpg',
   media_status: 'ok',
   quality: { blur_score: 1989.3, exposure_status: 'ok', framing_status: 'ok' },
   timings: {
@@ -110,13 +117,30 @@ test('shouldShowReferenceImage hides reference for unknown or rejected scans', (
   assert.equal(shouldShowReferenceImage('rejected_exposure'), false);
 });
 
-test('formatMassReadout reports No scale connected when disconnected and never converts null/invalid mass to zero', () => {
+test('formatMassReadout reports No scale connected when disconnected and supports live unsettled readings', () => {
   assert.equal(formatMassReadout(null, 'not_applicable').primary, 'Not applicable');
   assert.equal(formatMassReadout(142.35, 'stable', false).primary, 'No scale connected');
   assert.equal(formatMassReadout(null, 'disconnected', false).primary, 'No scale connected');
   assert.equal(formatMassReadout(null, 'overload', true).primary, 'Scale overload');
   assert.equal(formatMassReadout(null, 'needs_tare', true).primary, 'Needs tare');
   assert.equal(formatMassReadout(0, 'stable', true).primary, '0.00 g');
+
+  // Saved scan snapshots hide unsettled readings; live panel displays them cleanly
+  assert.equal(formatMassReadout(142.18, 'unstable', true).available, false);
+  assert.equal(formatMassReadout(142.18, 'unstable', true).primary, 'Mass unavailable');
+
+  const liveUnstable = formatMassReadout(142.18, 'unstable', true, { showUnsettledReading: true });
+  assert.equal(liveUnstable.available, true);
+  assert.equal(liveUnstable.primary, '142.18 g');
+
+  const liveWarmup = formatMassReadout(3.45, 'warming_up', true, { showUnsettledReading: true });
+  assert.equal(liveWarmup.available, true);
+  assert.equal(liveWarmup.primary, '3.45 g');
+
+  assert.equal(
+    formatMassReadout(12.0, 'uncalibrated', true, { showUnsettledReading: true }).available,
+    false
+  );
 });
 
 test('buildScansCsv preserves empty sample_mass_g when null and references bundled image', () => {
@@ -143,7 +167,7 @@ test('buildScansCsv preserves empty sample_mass_g when null and references bundl
   const lines = csv.split('\n');
   assert.equal(lines.length, 2);
   assert.ok(lines[1].includes(',,not_applicable,not_applicable,'));
-  assert.ok(lines[1].endsWith('images/scan-upload_pyrite.jpg'));
+  assert.ok(lines[1].endsWith('images/scan-upload_basalt.jpg'));
 });
 
 test('filterAndSortScans filters by search/status and keeps null masses last', () => {
@@ -151,16 +175,16 @@ test('filterAndSortScans filters by search/status and keeps null masses last', (
   const s2 = makeScan({
     scan_id: 's2',
     created_at: '2026-11-28T05:02:00Z',
-    predicted_class_id: 'magnetite',
-    predicted_name: 'Magnetite',
+    predicted_class_id: 'obsidian',
+    predicted_name: 'Obsidian',
     decision_status: 'unknown_specimen',
     mass: { ...s1.mass, value_g: null, status: 'not_applicable', source: 'not_applicable' },
   });
   const specs = {
-    pyrite: { id: 'pyrite', category: 'mineral_ore' } as Specimen,
-    magnetite: { id: 'magnetite', category: 'mineral_ore' } as Specimen,
+    basalt: { id: 'basalt', category: 'igneous' } as Specimen,
+    obsidian: { id: 'obsidian', category: 'igneous' } as Specimen,
   };
-  const searched = filterAndSortScans([s1, s2], specs, { search: 'magnetite' });
+  const searched = filterAndSortScans([s1, s2], specs, { search: 'obsidian' });
   assert.equal(searched.length, 1);
   assert.equal(searched[0].scan_id, 's2');
 
@@ -171,12 +195,12 @@ test('filterAndSortScans filters by search/status and keeps null masses last', (
 
 test('resolveDisplayedSpecimen withholds unknown scans until operator corrects class', () => {
   const specs = {
-    pyrite: { id: 'pyrite', name: 'Pyrite', reference_image_url: '/ref/pyrite.jpg' } as Specimen,
-    magnetite: { id: 'magnetite', name: 'Magnetite', reference_image_url: '/ref/magnetite.jpg' } as Specimen,
+    basalt: { id: 'basalt', name: 'Basalt', reference_image_url: '/ref/basalt.jpg' } as Specimen,
+    obsidian: { id: 'obsidian', name: 'Obsidian', reference_image_url: '/ref/obsidian.jpg' } as Specimen,
   };
   const unknown = makeScan({
     decision_status: 'unknown_specimen',
-    predicted_class_id: 'magnetite',
+    predicted_class_id: 'obsidian',
     reference_image_url: null,
   });
   assert.equal(resolveDisplayedSpecimen(unknown, specs).source, 'withheld');
@@ -186,15 +210,15 @@ test('resolveDisplayedSpecimen withholds unknown scans until operator corrects c
     ...unknown,
     user_verification: {
       status: 'corrected' as const,
-      corrected_specimen_id: 'magnetite',
+      corrected_specimen_id: 'obsidian',
       verified_at: '2026-11-28T05:01:00Z',
-      notes: 'Strong magnet pull',
+      notes: 'Conchoidal fracture glassy black',
     },
   };
   const res = resolveDisplayedSpecimen(corrected, specs);
   assert.equal(res.source, 'operator_correction');
-  assert.equal(res.specimen?.id, 'magnetite');
-  assert.equal(res.referenceUrl, '/ref/magnetite.jpg');
+  assert.equal(res.specimen?.id, 'obsidian');
+  assert.equal(res.referenceUrl, '/ref/obsidian.jpg');
 });
 
 test('retrain candidate selection and manifest classify corrected, rejected, and unknown scans', () => {
@@ -212,17 +236,17 @@ test('retrain candidate selection and manifest classify corrected, rejected, and
     scan_id: 'fix-1',
     predicted_class_id: 'basalt',
     decision_status: 'verification_required',
-    user_verification: { status: 'corrected', corrected_specimen_id: 'magnetite', verified_at: '2026-11-28T05:01:00Z', notes: 'Magnetic' },
+    user_verification: { status: 'corrected', corrected_specimen_id: 'obsidian', verified_at: '2026-11-28T05:01:00Z', notes: 'Glassy luster' },
   });
   const rejected = makeScan({
     scan_id: 'rej-1',
-    predicted_class_id: 'quartz',
-    user_verification: { status: 'rejected', corrected_specimen_id: null, verified_at: '2026-11-28T05:02:00Z', notes: 'Fluorite' },
+    predicted_class_id: 'granite',
+    user_verification: { status: 'rejected', corrected_specimen_id: null, verified_at: '2026-11-28T05:02:00Z', notes: 'Pegmatite #1' },
   });
   const unknown = makeScan({
     scan_id: 'unk-1',
     decision_status: 'unknown_specimen',
-    predicted_class_id: 'galena',
+    predicted_class_id: 'limestone',
   });
 
   assert.equal(isRetrainCandidate(confirmed), false);
@@ -231,17 +255,17 @@ test('retrain candidate selection and manifest classify corrected, rejected, and
   assert.equal(isRetrainCandidate(rejected), true);
   assert.equal(isRetrainCandidate(unknown), true);
 
-  assert.equal(resolveRetrainTargetClass(corrected), 'magnetite');
+  assert.equal(resolveRetrainTargetClass(corrected), 'obsidian');
   assert.equal(resolveRetrainTargetClass(rejected), null);
-  assert.equal(buildScanImageFilename(corrected), 'fix-1_magnetite.jpg');
+  assert.equal(buildScanImageFilename(corrected), 'fix-1_obsidian.jpg');
 
   const retrainSet = selectRetrainCandidates([confirmed, emptyGate, corrected, rejected, unknown]);
   assert.deepEqual(retrainSet.map((s) => s.scan_id), ['fix-1', 'rej-1', 'unk-1']);
 
   const manifest = buildRetrainManifestCsv(retrainSet);
-  assert.ok(manifest.includes('fix-1,corrected_labeled,magnetite,dataset/magnetite/fix-1_magnetite.jpg'));
-  assert.ok(manifest.includes('rej-1,rejected_needs_review,,needs_labeling/rej-1_quartz.jpg'));
-  assert.ok(manifest.includes('unk-1,unknown_needs_review,,needs_labeling/unk-1_galena.jpg'));
+  assert.ok(manifest.includes('fix-1,corrected_labeled,obsidian,dataset/obsidian/fix-1_obsidian.jpg'));
+  assert.ok(manifest.includes('rej-1,rejected_needs_review,,needs_labeling/rej-1_granite.jpg'));
+  assert.ok(manifest.includes('unk-1,unknown_needs_review,,needs_labeling/unk-1_limestone.jpg'));
 
   const selectedOnly = selectScansForExport([confirmed, corrected], new Set(['fix-1']));
   assert.deepEqual(selectedOnly.map((s) => s.scan_id), ['fix-1']);
@@ -257,7 +281,7 @@ test('resolveActiveScan returns null when cleared even if history has scans', ()
 
 test('normalizeScanRecord builds top_candidates from all_scores and handles null blur_score', () => {
   const specs = {
-    pyrite: { id: 'pyrite', name: 'Pyrite', reference_image_url: '/ref/pyrite.jpg' } as Specimen,
+    basalt: { id: 'basalt', name: 'Basalt', reference_image_url: '/ref/basalt.jpg' } as Specimen,
     limestone: { id: 'limestone', name: 'Limestone', reference_image_url: '/ref/limestone.jpg' } as Specimen,
     granite: { id: 'granite', name: 'Granite', reference_image_url: '/ref/granite.jpg' } as Specimen,
   };
@@ -269,7 +293,7 @@ test('normalizeScanRecord builds top_candidates from all_scores and handles null
     all_scores: {
       granite: 0.035,
       limestone: 0.109,
-      pyrite: 0.184,
+      basalt: 0.184,
       sandstone: 0.031,
     },
     quality: { blur_score: null, exposure_status: null, framing_status: null },
@@ -278,8 +302,8 @@ test('normalizeScanRecord builds top_candidates from all_scores and handles null
   const normalized = normalizeScanRecord(raw, specs);
   assert.equal(normalized.top_candidates?.length, 3);
   assert.deepEqual(normalized.top_candidates?.[0], {
-    class_id: 'pyrite',
-    name: 'Pyrite',
+    class_id: 'basalt',
+    name: 'Basalt',
     score: 0.184,
   });
   assert.equal(normalized.top_candidates?.[1]?.class_id, 'limestone');
@@ -288,6 +312,78 @@ test('normalizeScanRecord builds top_candidates from all_scores and handles null
 
   const manifest = buildRetrainManifestCsv([normalized]);
   assert.ok(manifest.includes('unknown_needs_review'));
+});
+
+test('formatRockCategoryLabel and buildAdvisoryLookalikes merge curated + runner-up rock suggestions without mutating scan prediction', () => {
+  assert.equal(formatRockCategoryLabel('igneous'), 'Igneous Rock');
+  assert.equal(formatRockCategoryLabel('sedimentary'), 'Sedimentary Rock');
+  assert.equal(formatRockCategoryLabel('metamorphic'), 'Metamorphic Rock');
+
+  const primary = {
+    id: 'granite',
+    name: 'Granite',
+    category: 'igneous',
+    lookalikes: [
+      {
+        name: 'Pegmatite',
+        specimen_number: 'Igneous #1',
+        category: 'Igneous',
+        difference: 'Giant crystals (>1–2 cm).',
+      },
+      {
+        name: 'Gneiss',
+        specimen_number: 'Metamorphic #1',
+        category: 'Metamorphic',
+        difference: 'Aligned light and dark metamorphic bands.',
+      },
+    ],
+  } as Specimen;
+
+  const specs: Record<string, Specimen> = {
+    granite: primary,
+    rhyolite: {
+      id: 'rhyolite',
+      name: 'Rhyolite',
+      category: 'igneous',
+      diagnostic_features: ['Fine-grained felsic equivalent of granite'],
+    } as Specimen,
+    gneiss: {
+      id: 'gneiss',
+      name: 'Gneiss',
+      category: 'metamorphic',
+      diagnostic_features: ['Should deduplicate against curated Gneiss lookalike'],
+    } as Specimen,
+    sandstone: {
+      id: 'sandstone',
+      name: 'Sandstone',
+      category: 'sedimentary',
+      diagnostic_features: ['Below 5% threshold should be omitted'],
+    } as Specimen,
+  };
+
+  const scan = makeScan({
+    predicted_class_id: 'granite',
+    predicted_name: 'Granite',
+    top1_score: 0.72,
+    top_candidates: [
+      { class_id: 'granite', name: 'Granite', score: 0.72 },
+      { class_id: 'rhyolite', name: 'Rhyolite', score: 0.145 },
+      { class_id: 'gneiss', name: 'Gneiss', score: 0.082 },
+      { class_id: 'sandstone', name: 'Sandstone', score: 0.031 },
+    ],
+  });
+
+  const advisory = buildAdvisoryLookalikes(scan, primary, specs);
+  assert.equal(advisory.length, 3);
+  assert.equal(advisory[0].name, 'Pegmatite');
+  assert.equal(advisory[0].source, 'geological_lookalike');
+  assert.equal(advisory[1].name, 'Gneiss');
+  assert.equal(advisory[2].name, 'Rhyolite');
+  assert.equal(advisory[2].source, 'model_runner_up');
+  assert.equal(advisory[2].scorePct, 14.5);
+  assert.equal(scan.predicted_class_id, 'granite');
+  assert.equal(scan.top1_score, 0.72);
+  assert.deepEqual(buildAdvisoryLookalikes(null, null, specs), []);
 });
 
 test('normalizeHealthPayload flattens Pi host.throttling and host.memory fields', () => {
@@ -377,6 +473,28 @@ test('normalizeScaleStatus preserves missing fields during partial SSE updates',
   assert.equal(disconnected.stability_status, 'disconnected');
   assert.equal(disconnected.reading_g, null);
   assert.equal(disconnected.raw_counts, null);
+
+  // warming_up status and software polarity inversion should survive Pi SSE pushes lacking polarity_inverted
+  const invertedBase: ScaleStatus = { ...base, polarity_inverted: true };
+  const warmupInverted = normalizeScaleStatus(
+    { connected: true, reading_g: -88.42, stability_status: 'warming_up', raw_counts: 563600 },
+    invertedBase
+  );
+  assert.equal(warmupInverted.stability_status, 'warming_up');
+  assert.equal(warmupInverted.polarity_inverted, true);
+  assert.equal(warmupInverted.reading_g, 88.42);
+});
+
+test('computeScalePollIntervalMs adapts between fast 200ms polling and SSE safety sync', () => {
+  const now = 10_000;
+  // No SSE received yet -> 200ms fast real-time poll
+  assert.equal(computeScalePollIntervalMs(null, now, false), 200);
+  // Stale SSE (>1200ms old) -> fall back to 200ms fast poll
+  assert.equal(computeScalePollIntervalMs(now - 2000, now, false), 200);
+  // Active SSE (<1200ms old) -> back off to 1500ms safety poll
+  assert.equal(computeScalePollIntervalMs(now - 300, now, false), 1500);
+  // Background tab -> 1500ms even without SSE
+  assert.equal(computeScalePollIntervalMs(null, now, true), 1500);
 });
 
 test('computeMassFromCounts and detectReversedWiring handle A+/A- polarity inversion', () => {
@@ -537,6 +655,11 @@ test('runComponentDiagnostics detects disconnected scale, reversed wiring, and c
     health: baseHealth,
     scale: baseScale,
   });
+  assert.equal(diagDisconnected.length, 4);
+  assert.equal(
+    diagDisconnected.some((d) => (d.id as string) === 'https_proxy'),
+    false
+  );
   const scaleRow = diagDisconnected.find((d) => d.id === 'hx711_scale');
   assert.equal(scaleRow?.status, 'fail');
   assert.equal(scaleRow?.summary, 'No scale connected');
@@ -556,6 +679,47 @@ test('runComponentDiagnostics detects disconnected scale, reversed wiring, and c
   const revRow = diagReversed.find((d) => d.id === 'hx711_scale');
   assert.equal(revRow?.status, 'warn');
   assert.equal(revRow?.actionKey, 'invert_polarity');
+
+  const diagInvalidCal = runComponentDiagnostics({
+    backendMode: 'live',
+    health: baseHealth,
+    scale: {
+      ...baseScale,
+      connected: true,
+      stability_status: 'overload',
+      overload_status: 'overload',
+      raw_counts: -644891,
+      tare_offset_counts: 653548.9,
+      calibration_version: 2,
+    },
+    activeCalibration: {
+      id: 'cal-2',
+      version: 2,
+      created_at: '2026-11-29T06:00:00Z',
+      active: true,
+      operator_note: 'Bad calibration',
+      load_cell_capacity_g: 1000,
+      hx711_channel: 'A',
+      hx711_gain: 128,
+      hx711_rate_sps: 10,
+      zero_offset_counts: 653548.9,
+      scale_factor_counts_per_g: -55.44,
+      calibration_method: 'two_point_zero_plus_known_mass',
+      repeatability_g: 0.02,
+    },
+  });
+  const badCalRow = diagInvalidCal.find((d) => d.id === 'hx711_scale');
+  assert.equal(badCalRow?.status, 'fail');
+  assert.ok(badCalRow?.summary.includes('Invalid calibration v2'));
+  assert.equal(badCalRow?.actionKey, 'tare_pan');
+
+  const diagOffline = runComponentDiagnostics({
+    backendMode: 'offline',
+    health: baseHealth,
+    scale: baseScale,
+  });
+  assert.equal(diagOffline.length, 3);
+  assert.equal(diagOffline[0]?.status, 'fail');
 });
 
 test('assessDeviceCameraSupport handles secure/insecure contexts and builds constraints cleanly', () => {
@@ -592,3 +756,75 @@ test('assessDeviceCameraSupport handles secure/insecure contexts and builds cons
   assert.equal(formatScanSourceLabel('device-camera', true), 'Phone/Tablet Cam');
   assert.equal(formatScanSourceLabel('pi-camera', true), 'Pi Cam');
 });
+
+test('formatUptimeDuration, sortWifiNetworks, and sortSavedWifiProfiles format and order cleanly', () => {
+  assert.equal(formatUptimeDuration(null), '—');
+  assert.equal(formatUptimeDuration(42), '42s');
+  assert.equal(formatUptimeDuration(3725), '1h 2m');
+  assert.equal(formatUptimeDuration(90061), '1d 1h 1m');
+
+  const sorted = sortWifiNetworks([
+    { ssid: 'Lab-2.4G', signal: 54, security: 'WPA2', in_use: false },
+    { ssid: 'STEM-Bench', signal: 72, security: 'WPA2', in_use: true },
+    { ssid: 'Lab-2.4G', signal: 68, security: 'WPA2', in_use: false },
+    { ssid: '', signal: 99, security: 'Open', in_use: false },
+  ]);
+  assert.equal(sorted.length, 2);
+  assert.equal(sorted[0].ssid, 'STEM-Bench');
+  assert.equal(sorted[1].ssid, 'Lab-2.4G');
+  assert.equal(sorted[1].signal, 68);
+
+  const saved = sortSavedWifiProfiles([
+    { name: 'Guest', ssid: 'Guest', autoconnect: false, priority: 0, in_use: false },
+    { name: 'Home', ssid: 'Home_5G', autoconnect: true, priority: 10, in_use: false },
+    { name: 'School', ssid: 'STEM_Lab', autoconnect: true, priority: 1, in_use: true },
+  ]);
+  assert.deepEqual(saved.map((s) => s.name), ['School', 'Home', 'Guest']);
+});
+
+test('buildFallbackSystemMonitor derives memory and disk usage from health payload without synthetic cpu', () => {
+  const sampleHealth: HealthPayload = {
+    status: 'ok',
+    app_name: 'GeoInformer AI',
+    offline_only: true,
+    host: {
+      hostname: 'pi',
+      os: 'Linux',
+      arch: 'aarch64',
+      python_version: '3.13',
+      uptime_seconds: 1200,
+      cpu_temp_c: 52.4,
+      throttled_raw: '0x0',
+      process_rss_mb: 110,
+      system_total_mb: 1000,
+      system_available_mb: 600,
+    },
+    camera: { detected: true, ready: true, model: 'OV5647', resolution: [1296, 972], error: null },
+    model: {
+      model_version: 'v1',
+      architecture: 'mv2',
+      preprocessing_version: 'pp',
+      calibration_version: 'cal',
+      runtime_backend: 'litert',
+      runtime_version: '2',
+      num_threads: 2,
+      num_classes: 16,
+    },
+    storage: { data_root: '/var/lib/geopi', total_gb: 30, free_gb: 20, used_percent: 33.3, low_space_warning: false },
+    database: {
+      total_scans: 5,
+      recent_failure_count: 0,
+      p50_ms: 90,
+      p95_ms: 110,
+      max_ms: 140,
+      sqlite_wal_mode: 'wal',
+      sqlite_integrity: 'ok',
+    },
+  };
+  const mon = buildFallbackSystemMonitor(sampleHealth);
+  assert.equal(mon.cpu_percent, null);
+  assert.equal(mon.mem_used_mb, 400);
+  assert.equal(mon.mem_percent, 40);
+  assert.equal(mon.disk_used_gb, 10);
+});
+

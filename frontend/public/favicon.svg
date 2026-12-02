@@ -1,11 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="14" fill="#1C232D" />
   <rect x="2" y="2" width="60" height="60" rx="12" stroke="#2D3847" stroke-width="1.5" />
-  <path d="M12 20V14C12 12.8954 12.8954 12 14 12H20M44 12H50C51.1046 12 52 12.8954 52 14V20M52 44V50C52 51.1046 51.1046 52 50 52H44M20 52H14C12.8954 52 12 51.1046 12 50V44" stroke="#E2A43B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-  <polygon points="32,14 45,25 39,40 25,40 19,25" fill="#2A3544" stroke="#F5F7FA" stroke-width="2.2" stroke-linejoin="round" />
+
+  <!-- Optical scan reticle corners -->
+  <path
+    d="M12 20V14C12 12.8954 12.8954 12 14 12H20M44 12H50C51.1046 12 52 12.8954 52 14V20M52 44V50C52 51.1046 51.1046 52 50 52H44M20 52H14C12.8954 52 12 51.1046 12 50V44"
+    stroke="#E2A43B"
+    stroke-width="2.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Faceted mineral crystal specimen -->
+  <polygon
+    points="32,14 45,25 39,40 25,40 19,25"
+    fill="#2A3544"
+    stroke="#F5F7FA"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+  />
+  <!-- Warm ochre sunlit facet -->
   <polygon points="32,14 45,25 32,27" fill="#E2A43B" fill-opacity="0.88" />
   <polygon points="32,27 45,25 39,40 32,40" fill="#E2A43B" fill-opacity="0.32" />
-  <path d="M32 14V40M19 25L32 27L45 25" stroke="#F5F7FA" stroke-width="1.7" stroke-linejoin="round" />
+  <!-- Internal crystal ridge lines -->
+  <path
+    d="M32 14V40M19 25L32 27L45 25"
+    stroke="#F5F7FA"
+    stroke-width="1.7"
+    stroke-linejoin="round"
+  />
+
+  <!-- Precision HX711 scale pan / datum bar -->
   <path d="M19 45.5H45" stroke="#E2A43B" stroke-width="2.6" stroke-linecap="round" />
   <path d="M27.5 49.5H36.5" stroke="#CBD3DF" stroke-width="2" stroke-linecap="round" />
 </svg>

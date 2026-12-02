@@ -1,0 +1,957 @@
+{
+  "version": "rocks16-v6",
+  "count": 16,
+  "specimens": [
+    {
+      "id": "granite",
+      "name": "Granite",
+      "category": "igneous",
+      "rock_subtype": "Intrusive (Plutonic) · Felsic",
+      "description": "Coarse-grained plutonic igneous rock made of interlocking quartz, feldspar, and dark mica crystals.",
+      "formation_process": "Crystallized slowly deep beneath Earth’s crust from silica-rich magma, giving mineral crystals time to grow visible to the naked eye.",
+      "chemical_formula": null,
+      "composition_notes": "Potassium/sodium feldspars (white, cream, or pink) + translucent gray quartz + biotite mica or hornblende.",
+      "mineral_composition": "Alkali & Plagioclase Feldspar (60–75%), Quartz (20–35%), Biotite / Hornblende (5–15%)",
+      "texture": "Phaneritic (coarse interlocking crystals)",
+      "grain_size": "Coarse (1–10 mm visible grains)",
+      "mohs_hardness_min": 6,
+      "mohs_hardness_max": 7,
+      "specific_gravity_min": 2.6,
+      "specific_gravity_max": 2.75,
+      "luster": "Composite (vitreous quartz; pearly feldspar cleavage faces)",
+      "streak": "Non-diagnostic (scratches porcelain)",
+      "cleavage": "None in bulk rock; individual feldspar faces cleave near 90°",
+      "fracture": "Irregular, granular",
+      "crystal_system": "Plutonic Igneous Aggregate",
+      "color_range": "Speckled white, pink, buff, and black-and-white.",
+      "diagnostic_features": [
+        "Interlocking coarse crystals visible without magnification and randomly oriented",
+        "Glassy gray quartz mixed with opaque white/pink feldspar and black biotite flecks",
+        "Hardness 6–7 (scratches glass cleanly)"
+      ],
+      "lookalikes": [
+        {
+          "name": "Pegmatite",
+          "specimen_number": "Igneous #1",
+          "category": "Igneous",
+          "difference": "Same composition as granite, but has giant crystals (>1–2 cm across)."
+        },
+        {
+          "name": "Syenite",
+          "specimen_number": "Igneous #3",
+          "category": "Igneous",
+          "difference": "Mostly sodium/potassium feldspar + dark hornblende/biotite, with very little or no quartz."
+        },
+        {
+          "name": "Anorthosite",
+          "specimen_number": "Igneous #4",
+          "category": "Igneous",
+          "difference": "90–100% uniform light gray/blue-gray plagioclase feldspar with almost no quartz or black flecks."
+        },
+        {
+          "name": "Gabbro",
+          "specimen_number": "Igneous #5",
+          "category": "Igneous",
+          "difference": "Coarse intrusive rock too, but much darker (plagioclase + abundant dark augite/pyroxene, no quartz)."
+        },
+        {
+          "name": "Gneiss",
+          "specimen_number": "Metamorphic #1",
+          "category": "Metamorphic",
+          "difference": "Similar minerals, but aligned into alternating light and dark metamorphic bands."
+        }
+      ],
+      "verification_notes": "Confirm random crystal orientation (vs gneiss banding) and visible translucent quartz grains (vs syenite/gabbro).",
+      "safety_note": "Wear eye protection before any scratch or fracture test; avoid inhaling silica dust.",
+      "reference_image_url": "/assets/specimens/granite.jpg",
+      "reference_image_source": "Wikimedia Commons (File:Granite.jpg)",
+      "reference_image_license": "CC BY-SA 2.0",
+      "reference_image_attribution": "Eurico Zimbres / Wikimedia Commons"
+    },
+    {
+      "id": "basalt",
+      "name": "Basalt",
+      "category": "igneous",
+      "rock_subtype": "Extrusive (Volcanic) · Mafic",
+      "description": "Fine-grained dark mafic volcanic rock formed from rapidly cooled low-silica lava.",
+      "formation_process": "Erupted onto Earth’s surface or seafloor through volcanic vents and fissures, cooling quickly so crystals stayed microscopic.",
+      "chemical_formula": null,
+      "composition_notes": "Calcic plagioclase feldspar and pyroxene (augite), occasionally with green olivine.",
+      "mineral_composition": "Calcic Plagioclase (45–55%), Pyroxene / Augite (35–50%), Olivine / Iron Oxides (5–15%)",
+      "texture": "Aphanitic (microcrystalline; sometimes finely vesicular)",
+      "grain_size": "Fine (<0.5 mm crystals)",
+      "mohs_hardness_min": 5.5,
+      "mohs_hardness_max": 6.5,
+      "specific_gravity_min": 2.8,
+      "specific_gravity_max": 3.05,
+      "luster": "Dull to earthy (subvitreous on fresh fracture)",
+      "streak": "Grayish / faint",
+      "cleavage": "None in bulk rock",
+      "fracture": "Irregular to subconchoidal",
+      "crystal_system": "Volcanic Igneous Aggregate",
+      "color_range": "Dark gray to charcoal black when fresh; brownish or rusty when weathered.",
+      "diagnostic_features": [
+        "Dense, heavy dark rock with grains too small to distinguish with the naked eye",
+        "Scratches steel/glass (harder than dark shale or slate) and lacks flat foliation"
+      ],
+      "lookalikes": [
+        {
+          "name": "Gabbro",
+          "specimen_number": "Igneous #5",
+          "category": "Igneous",
+          "difference": "Same mafic chemistry, but cooled slowly underground so individual dark crystals are visible."
+        },
+        {
+          "name": "Andesite",
+          "specimen_number": "Igneous #10",
+          "category": "Igneous",
+          "difference": "Intermediate volcanic rock — lighter medium-gray color with plagioclase/hornblende."
+        },
+        {
+          "name": "Amphibolite",
+          "specimen_number": "Metamorphic #7",
+          "category": "Metamorphic",
+          "difference": "Coarser needle-like black amphibole blades and subtle metamorphic alignment."
+        },
+        {
+          "name": "Hornfels",
+          "specimen_number": "Metamorphic #14",
+          "category": "Metamorphic",
+          "difference": "Contact-metamorphosed dark fine rock with a dull sugary/horny luster and tough splintery break."
+        },
+        {
+          "name": "Slate",
+          "specimen_number": "Metamorphic #6",
+          "category": "Metamorphic",
+          "difference": "Splits cleanly along flat parallel slaty planes and is softer (Mohs 3–4.5)."
+        }
+      ],
+      "verification_notes": "Dark aphanitic rocks look similar in photos — check hardness (>5.5), lack of planar cleavage, and high heft.",
+      "safety_note": "Fresh volcanic fracture edges can be sharp; wear eye protection for physical tests.",
+      "reference_image_url": "/assets/specimens/basalt.jpg",
+      "reference_image_source": "Wikimedia Commons (Vesicular basalt)",
+      "reference_image_license": "CC BY 2.0",
+      "reference_image_attribution": "James St. John / Wikimedia Commons"
+    },
+    {
+      "id": "rhyolite",
+      "name": "Rhyolite",
+      "category": "igneous",
+      "rock_subtype": "Extrusive (Volcanic) · Felsic",
+      "description": "Light-colored, silica-rich fine-grained volcanic rock — the extrusive compositional equivalent of granite.",
+      "formation_process": "Cooled rapidly at or near the surface from viscous felsic lava, creating a microcrystalline groundmass often showing subtle flow bands.",
+      "chemical_formula": null,
+      "composition_notes": "Microcrystalline potassium feldspar and quartz with minor biotite or hornblende.",
+      "mineral_composition": "Microcrystalline K-Feldspar & Quartz (85–95%), Biotite / Hornblende (5–10%)",
+      "texture": "Aphanitic (occasionally flow-banded or slightly porphyritic)",
+      "grain_size": "Microcrystalline (<0.5 mm) ± sparse phenocrysts",
+      "mohs_hardness_min": 6,
+      "mohs_hardness_max": 6.5,
+      "specific_gravity_min": 2.4,
+      "specific_gravity_max": 2.65,
+      "luster": "Dull to subvitreous",
+      "streak": "White (harder than streak plate)",
+      "cleavage": "None",
+      "fracture": "Uneven to subconchoidal",
+      "crystal_system": "Volcanic Igneous Aggregate",
+      "color_range": "Pale pink, buff, tan, lavender, or light gray.",
+      "diagnostic_features": [
+        "Light pastel or pale gray tone with grains mostly too fine to see unaided",
+        "Often shows delicate wavy flow banding and occasional tiny glassy quartz specks"
+      ],
+      "lookalikes": [
+        {
+          "name": "Rhyolite Porphyry",
+          "specimen_number": "Igneous #6",
+          "category": "Igneous",
+          "difference": "Same felsic groundmass, but packed with larger visible feldspar & quartz phenocrysts."
+        },
+        {
+          "name": "Trachyte Porphyry",
+          "specimen_number": "Igneous #7",
+          "category": "Igneous",
+          "difference": "Light porphyritic groundmass dominated by lath-shaped potassium/plagioclase feldspars with minimal quartz."
+        },
+        {
+          "name": "Andesite",
+          "specimen_number": "Igneous #10",
+          "category": "Igneous",
+          "difference": "Usually darker gray/greenish-gray without quartz and richer in plagioclase/hornblende."
+        },
+        {
+          "name": "Tuff",
+          "specimen_number": "Igneous #11",
+          "category": "Igneous",
+          "difference": "Compacted volcanic ash fragments; feels softer, gritty/chalky, and lighter in density."
+        }
+      ],
+      "verification_notes": "Check Mohs ~6 hardness and light aphanitic flow texture to separate from softer limestone, chalk, or compacted ash tuff.",
+      "safety_note": "Wear eye protection when testing hardness on glass.",
+      "reference_image_url": "/assets/specimens/rhyolite.jpg",
+      "reference_image_source": "GeoInformer AI Studio Rock Plate",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "GeoInformer AI Reference Archive"
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "category": "igneous",
+      "rock_subtype": "Extrusive (Volcanic Glass) · Felsic",
+      "description": "Dense, amorphous natural volcanic glass formed when high-silica lava quenched too quickly for crystals to grow.",
+      "formation_process": "Formed by rapid cooling of viscous rhyolitic lava flows or dome margins, freezing molten silica into a non-crystalline glass.",
+      "chemical_formula": null,
+      "composition_notes": "Amorphous silica glass (~70–75% SiO2) with trace iron/magnesium giving deep black color.",
+      "mineral_composition": "Non-crystalline Volcanic Silica Glass (95–100%), trace Magnetite microlites",
+      "texture": "Glassy (vitreous, non-crystalline)",
+      "grain_size": "Amorphous (no mineral grains)",
+      "mohs_hardness_min": 5,
+      "mohs_hardness_max": 5.5,
+      "specific_gravity_min": 2.35,
+      "specific_gravity_max": 2.55,
+      "luster": "Bright vitreous (glassy)",
+      "streak": "White (none on fresh edge)",
+      "cleavage": "None",
+      "fracture": "Markedly conchoidal (smooth curved shell-like ripples)",
+      "crystal_system": "Amorphous Volcanic Glass",
+      "color_range": "Jet black, mahogany-banded, or translucent smoky brown on thin edges.",
+      "diagnostic_features": [
+        "Unmistakable glossy glass luster with smooth scoop-shaped conchoidal fracture surfaces",
+        "Solid, dense, and bubble-free compared to porous scoria or dull coal"
+      ],
+      "lookalikes": [
+        {
+          "name": "Pitchstone",
+          "specimen_number": "Igneous #13",
+          "category": "Igneous",
+          "difference": "Also volcanic glass, but higher water content gives it a duller, waxy/resinous \"pitchy\" sheen."
+        },
+        {
+          "name": "Anthracite",
+          "specimen_number": "Metamorphic #15",
+          "category": "Metamorphic",
+          "difference": "Much lighter in weight (SG ~1.4 vs 2.4), softer (Mohs 2.5–3), and leaves a black smudge/streak."
+        },
+        {
+          "name": "Bituminous Coal",
+          "specimen_number": "Sedimentary #15",
+          "category": "Sedimentary",
+          "difference": "Blocky layered bands, very low density (~1.3), and easily scratched/smudged."
+        }
+      ],
+      "verification_notes": "Check heft (SG ~2.4 vs coal ~1.3), glass scratch (~5.5), and smooth curved conchoidal shells.",
+      "safety_note": "SHARP EDGES: Obsidian fractures into surgical-sharp blades. Handle carefully by flat faces.",
+      "reference_image_url": "/assets/specimens/obsidian.jpg",
+      "reference_image_source": "GeoInformer AI Studio Rock Plate",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "GeoInformer AI Reference Archive"
+    },
+    {
+      "id": "pumice",
+      "name": "Pumice",
+      "category": "igneous",
+      "rock_subtype": "Extrusive (Vesicular) · Felsic",
+      "description": "Ultra-lightweight, frothy light-colored volcanic rock packed with thousands of microscopic gas vesicles.",
+      "formation_process": "Produced during explosive volcanic eruptions when gas-rich rhyolitic magma depressurized violently and froze into cellular glass foam.",
+      "chemical_formula": null,
+      "composition_notes": "Felsic volcanic glass walls surrounding trapped gas vesicles (high silica, low iron).",
+      "mineral_composition": "Vesicular Rhyolitic Silica Glass (~90–98%), sparse Quartz/Feldspar microlites",
+      "texture": "Vesicular / Frothy glassy sponge",
+      "grain_size": "Micro-vesicular glass foam (<1 mm pores)",
+      "mohs_hardness_min": 5.5,
+      "mohs_hardness_max": 6,
+      "specific_gravity_min": 0.5,
+      "specific_gravity_max": 1.1,
+      "luster": "Dull, silky, or subtly fibrous",
+      "streak": "White (abrasive powder)",
+      "cleavage": "None",
+      "fracture": "Rough, brittle",
+      "crystal_system": "Vesicular Volcanic Glass",
+      "color_range": "White, pale gray, cream, or light buff.",
+      "diagnostic_features": [
+        "Dramatically low mass for its size — most specimens float briefly in water",
+        "Fine, frothy spongy pores throughout the entire rock and rough abrasive feel"
+      ],
+      "lookalikes": [
+        {
+          "name": "Tufa",
+          "specimen_number": "Sedimentary #7",
+          "category": "Sedimentary",
+          "difference": "Porous spring-deposited calcite — heavier than pumice, softer (Mohs 3), and fizzes in dilute acid."
+        },
+        {
+          "name": "Scoria",
+          "specimen_number": "Igneous #15",
+          "category": "Igneous",
+          "difference": "Dark basaltic composition, thicker pore walls, larger vesicles, and sinks in water (SG >2.0)."
+        },
+        {
+          "name": "Tuff",
+          "specimen_number": "Igneous #11",
+          "category": "Igneous",
+          "difference": "Compacted ash fragments without frothy closed-cell foam pores."
+        },
+        {
+          "name": "Chalk",
+          "specimen_number": "Sedimentary #13",
+          "category": "Sedimentary",
+          "difference": "Powdery soft white carbonate (Mohs 1–2) that marks fingers and fizzes in dilute acid."
+        }
+      ],
+      "verification_notes": "Compare mass vs volume on the HX711 scale — pumice is extraordinarily light (often <25 g for a hand sample).",
+      "safety_note": "Abrasive volcanic glass dust can irritate eyes; avoid rubbing vigorously over the scale pan.",
+      "reference_image_url": "/assets/specimens/pumice.jpg",
+      "reference_image_source": "GeoInformer AI Studio Rock Plate",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "GeoInformer AI Reference Archive"
+    },
+    {
+      "id": "scoria",
+      "name": "Scoria",
+      "category": "igneous",
+      "rock_subtype": "Extrusive (Vesicular) · Mafic",
+      "description": "Dark, rough, cinder-like volcanic rock riddled with large gas cavities from basaltic or andesitic lava.",
+      "formation_process": "Ejected from basaltic volcanic vents as gas bubbles expanded rapidly inside cooling mafic lava, solidifying with thick crystalline/glassy walls.",
+      "chemical_formula": null,
+      "composition_notes": "Basaltic plagioclase, pyroxene, and iron-rich volcanic glass.",
+      "mineral_composition": "Calcic Plagioclase, Pyroxene, Basaltic Glass & Iron Oxides",
+      "texture": "Coarsely vesicular (cinder-like)",
+      "grain_size": "Glassy/Aphanitic walls with 1–10 mm vesicles",
+      "mohs_hardness_min": 5,
+      "mohs_hardness_max": 6,
+      "specific_gravity_min": 1.8,
+      "specific_gravity_max": 2.5,
+      "luster": "Dull to earthy (slightly glassy inside fresh vesicles)",
+      "streak": "Dark gray to reddish-brown",
+      "cleavage": "None",
+      "fracture": "Jagged, rough",
+      "crystal_system": "Vesicular Mafic Volcanic Rock",
+      "color_range": "Charcoal black, dark gray, or oxidized rust-red / reddish-brown.",
+      "diagnostic_features": [
+        "Dark charcoal or brick-red color with coarse, open bubble holes (larger than pumice)",
+        "Noticeably denser than pumice — sinks in water"
+      ],
+      "lookalikes": [
+        {
+          "name": "Vesicular Basalt",
+          "specimen_number": "Igneous #8",
+          "category": "Igneous",
+          "difference": "Solid dense basalt matrix dominates with fewer, scattered gas bubbles rather than >50% vesicles."
+        },
+        {
+          "name": "Pumice",
+          "specimen_number": "Igneous #14",
+          "category": "Igneous",
+          "difference": "Pale white/gray felsic rock with tiny frothy pores and ultra-low density."
+        },
+        {
+          "name": "Tufa",
+          "specimen_number": "Sedimentary #7",
+          "category": "Sedimentary",
+          "difference": "Buff/tan travertine-calcite precipitate that scratches easily (Mohs 3) and fizzes in acid."
+        }
+      ],
+      "verification_notes": "Check dark/rusty color + large coarse vesicles + heavier density than pumice.",
+      "safety_note": "Sharp cinder edges can snag skin; handle gently.",
+      "reference_image_url": "/assets/specimens/scoria.jpg",
+      "reference_image_source": "GeoInformer AI Studio Rock Plate",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "GeoInformer AI Reference Archive"
+    },
+    {
+      "id": "conglomerate",
+      "name": "Conglomerate",
+      "category": "sedimentary",
+      "rock_subtype": "Clastic Sedimentary · Coarse",
+      "description": "Coarse clastic sedimentary rock composed of rounded, water-worn pebbles and gravel cemented in a sandy matrix.",
+      "formation_process": "High-energy rivers or beaches tumbled rock fragments until rounded, then buried and cemented them with silica, calcite, or iron oxides.",
+      "chemical_formula": null,
+      "composition_notes": "Rounded quartz, chert, and rock pebbles (>2 mm) bound by sand/silt and mineral cement.",
+      "mineral_composition": "Rounded Quartz/Chert/Lithic Gravel Clasts + Sand Matrix & Silica/Calcite Cement",
+      "texture": "Clastic, poorly sorted coarse gravel",
+      "grain_size": "Gravel & pebbles (>2 mm) in sand matrix",
+      "mohs_hardness_min": 3,
+      "mohs_hardness_max": 7,
+      "specific_gravity_min": 2.3,
+      "specific_gravity_max": 2.7,
+      "luster": "Dull to vitreous on quartz pebbles",
+      "streak": "Variable",
+      "cleavage": "None",
+      "fracture": "Breaks around clasts (unless heavily silica-cemented)",
+      "crystal_system": "Clastic Sedimentary Aggregate",
+      "color_range": "Multi-colored tan, brown, gray, rust, or cream depending on pebbles and cement.",
+      "diagnostic_features": [
+        "Distinct rounded pebbles (>2 mm) embedded inside finer sand/clay matrix",
+        "Mixed rock/mineral clast colors rather than interlocking igneous crystals"
+      ],
+      "lookalikes": [
+        {
+          "name": "Breccia",
+          "specimen_number": "Sedimentary #2",
+          "category": "Sedimentary",
+          "difference": "Very similar coarse clastic rock, but clasts are sharp and ANGULAR (minimal transport before burial)."
+        },
+        {
+          "name": "Arkose",
+          "specimen_number": "Sedimentary #6",
+          "category": "Sedimentary",
+          "difference": "Sand-sized grains (<2 mm) rich in pink feldspar rather than pebble-sized clasts."
+        },
+        {
+          "name": "Pegmatite",
+          "specimen_number": "Igneous #1",
+          "category": "Igneous",
+          "difference": "Interlocking crystalline mineral faces with zero rounded sedimentary pebbles or sandy cement."
+        }
+      ],
+      "verification_notes": "Inspect clast roundness closely: rounded gravel = Conglomerate; sharp angular fragments = Breccia.",
+      "safety_note": "No special hazard; brush loose grit off the load-cell pan after weighing.",
+      "reference_image_url": "/assets/specimens/conglomerate.jpg",
+      "reference_image_source": "GeoPi Bench Lab Specimen (AMEP #1)",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "Sharkya STEM Geo Lab Archive"
+    },
+    {
+      "id": "sandstone",
+      "name": "Sandstone",
+      "category": "sedimentary",
+      "rock_subtype": "Clastic Sedimentary · Medium-Grained",
+      "description": "Clastic sedimentary rock made of cemented sand-sized quartz, feldspar, or lithic grains.",
+      "formation_process": "Sand deposited by rivers, wind dunes, or shallow seas was compacted during burial and cemented by silica, calcite, or iron oxides.",
+      "chemical_formula": null,
+      "composition_notes": "Sand-sized quartz grains bound by silica, calcite, clay, or reddish iron-oxide cement.",
+      "mineral_composition": "Quartz Sand Grains (65–95%), Feldspar / Lithic Grains, Silica / Calcite / Hematite Cement",
+      "texture": "Clastic, granular (sandpaper feel)",
+      "grain_size": "Sand-sized (0.0625–2 mm)",
+      "mohs_hardness_min": 3,
+      "mohs_hardness_max": 7,
+      "specific_gravity_min": 2.1,
+      "specific_gravity_max": 2.7,
+      "luster": "Dull, sugary, or gritty",
+      "streak": "Light tan, red-brown, or white",
+      "cleavage": "None (may part along sedimentary bedding)",
+      "fracture": "Granular — breaks around sand grains",
+      "crystal_system": "Clastic Sedimentary Aggregate",
+      "color_range": "Tan, buff, brick red, ochre brown, gray, or white.",
+      "diagnostic_features": [
+        "Distinct sand-sized grains visible with the naked eye or 10x hand lens",
+        "Characteristic gritty sandpaper surface feel"
+      ],
+      "lookalikes": [
+        {
+          "name": "Quartz Sandstone",
+          "specimen_number": "Sedimentary #4",
+          "category": "Sedimentary",
+          "difference": "Pure (>90%) quartz sand cemented tightly by silica — scratches glass cleanly."
+        },
+        {
+          "name": "Arkose",
+          "specimen_number": "Sedimentary #6",
+          "category": "Sedimentary",
+          "difference": "Coarse pink/tan sandstone containing >25% pink feldspar grains + minor mica."
+        },
+        {
+          "name": "Quartzite",
+          "specimen_number": "Metamorphic #10–11",
+          "category": "Metamorphic",
+          "difference": "Recrystallized metamorphic rock: glassy smooth fracture cuts straight THROUGH fused grains instead of around them."
+        },
+        {
+          "name": "Limestone",
+          "specimen_number": "Sedimentary #9",
+          "category": "Sedimentary",
+          "difference": "Smooth/earthy microcrystalline calcite that fizzes vigorously in dilute HCl (not gritty quartz sand)."
+        }
+      ],
+      "verification_notes": "Check tactile grit and use a 10x lens to verify discrete sand grains vs fused glassy quartzite.",
+      "safety_note": "Avoid inhaling fine silica dust during scratch tests.",
+      "reference_image_url": "/assets/specimens/sandstone.jpg",
+      "reference_image_source": "Wikimedia Commons (Berea Sandstone, GeoDIL 236)",
+      "reference_image_license": "CC0",
+      "reference_image_attribution": "GeoDIL / Wikimedia Commons"
+    },
+    {
+      "id": "shale",
+      "name": "Shale",
+      "category": "sedimentary",
+      "rock_subtype": "Clastic Sedimentary · Fine Mudstone",
+      "description": "Fine-grained clastic sedimentary rock formed from compacted clay and silt that splits along thin fissile layers.",
+      "formation_process": "Calm lakes, lagoons, and deep marine basins settled mud and clay slowly, then burial compaction aligned the clay flakes into thin laminations.",
+      "chemical_formula": null,
+      "composition_notes": "Clay-sized illite/kaolinite platelets with fine quartz silt and trace organic carbon.",
+      "mineral_composition": "Clay Minerals (Illite, Kaolinite, Smectite 60–80%), Fine Quartz Silt, Organic Matter",
+      "texture": "Clastic, extremely fine & fissile (thin layered)",
+      "grain_size": "Clay/Silt (<0.0625 mm, invisible unaided)",
+      "mohs_hardness_min": 2,
+      "mohs_hardness_max": 3,
+      "specific_gravity_min": 2.3,
+      "specific_gravity_max": 2.7,
+      "luster": "Dull to earthy",
+      "streak": "Light gray to brownish",
+      "cleavage": "Fissile parting along thin sedimentary bedding planes",
+      "fracture": "Platy, splintery, fragile",
+      "crystal_system": "Clastic Sedimentary Aggregate",
+      "color_range": "Dark gray, black, rust-red, olive-green, or brown.",
+      "diagnostic_features": [
+        "Silky-smooth mud grain texture with thin fragile flakes (fissility)",
+        "Soft enough to scratch easily with steel or copper; earthy clay smell when slightly dampened"
+      ],
+      "lookalikes": [
+        {
+          "name": "Oil Shale",
+          "specimen_number": "Sedimentary #14",
+          "category": "Sedimentary",
+          "difference": "Dark brownish-black shale rich in solid kerogen/hydrocarbons; slightly waxy feel and bituminous odor when scratched."
+        },
+        {
+          "name": "Slate",
+          "specimen_number": "Metamorphic #6",
+          "category": "Metamorphic",
+          "difference": "Metamorphosed shale — much harder, denser, shows subtle sheen, and rings sharply when tapped."
+        },
+        {
+          "name": "Phyllite",
+          "specimen_number": "Metamorphic #9",
+          "category": "Metamorphic",
+          "difference": "Wavy corrugated foliation with distinct satiny sheen from fine metamorphic mica."
+        },
+        {
+          "name": "Hornfels",
+          "specimen_number": "Metamorphic #14",
+          "category": "Metamorphic",
+          "difference": "Baked non-fissile dark rock — massive and very tough rather than flaky."
+        }
+      ],
+      "verification_notes": "Test tap sound (dull thud = Shale vs crisp ring = Slate) and scratch softness (~2.5).",
+      "safety_note": "Fragile edges shed clay flakes; brush pan clean after weighing.",
+      "reference_image_url": "/assets/specimens/shale.jpg",
+      "reference_image_source": "Wikimedia Commons (Bituminous shale, GeoDIL 480)",
+      "reference_image_license": "CC0",
+      "reference_image_attribution": "GeoDIL / Wikimedia Commons"
+    },
+    {
+      "id": "limestone",
+      "name": "Limestone",
+      "category": "sedimentary",
+      "rock_subtype": "Chemical / Biochemical Sedimentary · Carbonate",
+      "description": "Carbonate sedimentary rock composed primarily of calcite (CaCO3) precipitated chemically or from marine shell mud.",
+      "formation_process": "Accumulated in warm shallow marine waters or springs from precipitated calcium carbonate mud and microscopic calcareous shells, then lithified.",
+      "chemical_formula": "CaCO3 (dominant mineral)",
+      "composition_notes": "Fine micritic or sparry calcite with minor clay, silica chert, or magnesium carbonate.",
+      "mineral_composition": "Calcite / Aragonite (CaCO3, >75%), minor Dolomite, Clay, or Chert",
+      "texture": "Fine microcrystalline (micritic), oolitic, or chalky",
+      "grain_size": "Fine (<0.1 mm) to crystalline",
+      "mohs_hardness_min": 3,
+      "mohs_hardness_max": 4,
+      "specific_gravity_min": 2.5,
+      "specific_gravity_max": 2.7,
+      "luster": "Dull to earthy (subvitreous in crystalline patches)",
+      "streak": "White",
+      "cleavage": "None in bulk rock",
+      "fracture": "Smooth conchoidal to uneven",
+      "crystal_system": "Carbonate Sedimentary Rock",
+      "color_range": "Cream, buff, white, light gray, or dark bluish-gray.",
+      "diagnostic_features": [
+        "Scratches easily with a steel knife (~Mohs 3)",
+        "Effervesces (fizzes) vigorously with a drop of cold dilute (5–10%) HCl acid"
+      ],
+      "lookalikes": [
+        {
+          "name": "Dolomite (Dolostone)",
+          "specimen_number": "Sedimentary #10",
+          "category": "Sedimentary",
+          "difference": "Calcium magnesium carbonate — slightly harder (3.5–4) and only fizzes slowly on powdered scratch."
+        },
+        {
+          "name": "Chalk",
+          "specimen_number": "Sedimentary #13",
+          "category": "Sedimentary",
+          "difference": "Ultra-soft powdery white limestone made of microscopic marine plankton plates; rubs off like blackboard chalk."
+        },
+        {
+          "name": "Tufa",
+          "specimen_number": "Sedimentary #7",
+          "category": "Sedimentary",
+          "difference": "Very porous, spongy carbonate precipitated around hot or mineral springs."
+        },
+        {
+          "name": "Gypsum / Rock Salt",
+          "specimen_number": "Sedimentary #8 & #12",
+          "category": "Sedimentary",
+          "difference": "Evaporites — softer (scratch with fingernail, Mohs 2) and DO NOT fizz in dilute HCl."
+        },
+        {
+          "name": "Marble",
+          "specimen_number": "Metamorphic #12–13",
+          "category": "Metamorphic",
+          "difference": "Recrystallized into sparkling sugary interlocking calcite crystals rather than dull fine mud."
+        }
+      ],
+      "verification_notes": "Use steel scratch (~3) + dilute HCl fizz check to distinguish limestone from gypsum, dolomite, and chert.",
+      "safety_note": "Wear eye protection and gloves when applying dilute acid checks.",
+      "reference_image_url": "/assets/specimens/limestone.jpg",
+      "reference_image_source": "Wikimedia Commons (Lithographic limestone, GeoDIL 485)",
+      "reference_image_license": "CC0",
+      "reference_image_attribution": "GeoDIL / Wikimedia Commons"
+    },
+    {
+      "id": "fossil_limestone",
+      "name": "Fossil Limestone",
+      "category": "sedimentary",
+      "rock_subtype": "Biochemical Sedimentary · Fossiliferous Carbonate",
+      "description": "Biogenic sedimentary limestone preserving visible marine shell fragments, crinoid stems, brachiopods, or coral casts.",
+      "formation_process": "Shell fragments and skeletal remains of marine organisms accumulated in shallow reefs or lagoon carbonate mud, then cemented by calcite.",
+      "chemical_formula": "CaCO3 (dominant mineral)",
+      "composition_notes": "Calcite shells, brachiopod/pelecypod valves, or crinoid ossicles cemented in carbonate mud.",
+      "mineral_composition": "Biogenic Calcite Shells & Skeletons (CaCO3), Micritic Limestone Matrix",
+      "texture": "Bioclastic / Fossiliferous",
+      "grain_size": "Visible shell clasts (1–25 mm) in fine carbonate matrix",
+      "mohs_hardness_min": 3,
+      "mohs_hardness_max": 4,
+      "specific_gravity_min": 2.4,
+      "specific_gravity_max": 2.7,
+      "luster": "Dull carbonate matrix with pearly/crystalline shell casts",
+      "streak": "White",
+      "cleavage": "None in bulk rock",
+      "fracture": "Irregular around fossil shells",
+      "crystal_system": "Biogenic Carbonate Sedimentary Rock",
+      "color_range": "Gray, tan, cream, or buff.",
+      "diagnostic_features": [
+        "Repeating biological shapes (ribbed shells, segmented stems, coral pores) embedded in stone",
+        "Carbonate matrix scratches at Mohs 3 and fizzes vigorously in dilute acid"
+      ],
+      "lookalikes": [
+        {
+          "name": "Limestone",
+          "specimen_number": "Sedimentary #9",
+          "category": "Sedimentary",
+          "difference": "Fine uniform carbonate lacking visible shells or skeletal casts."
+        },
+        {
+          "name": "Chalk",
+          "specimen_number": "Sedimentary #13",
+          "category": "Sedimentary",
+          "difference": "Composed of microscopic fossils — looks pure soft powdery white without macroscopic shells."
+        },
+        {
+          "name": "Tufa",
+          "specimen_number": "Sedimentary #7",
+          "category": "Sedimentary",
+          "difference": "Irregular spring-precipitated pores without symmetrical marine shell geometry."
+        }
+      ],
+      "verification_notes": "Inspect repeating shell symmetry under oblique light and confirm carbonate matrix with Mohs 3 scratch.",
+      "safety_note": "Handle delicate protruding fossil casts gently; wear eye protection for acid checks.",
+      "reference_image_url": "/assets/specimens/fossil_limestone.jpg",
+      "reference_image_source": "GeoPi Bench Lab Specimen (AMEP #11)",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "Sharkya STEM Geo Lab Archive"
+    },
+    {
+      "id": "coal",
+      "name": "Bituminous Coal",
+      "category": "sedimentary",
+      "rock_subtype": "Organic Sedimentary · Carbonaceous",
+      "description": "Lightweight black organic sedimentary rock formed from compressed swamp plant matter with dull and shiny bands.",
+      "formation_process": "Dead wetland plants were buried rapidly in oxygen-poor swamps, forming peat that heated and compressed into carbon-rich coal with 15–50% volatiles.",
+      "chemical_formula": "Carbon-rich organic hydrocarbons (~65–85% C)",
+      "composition_notes": "Alternating bright vitrain bands and dull/sooty fusain-durain layers from plant macerals.",
+      "mineral_composition": "Organic Carbon Macerals (Vitrinite, Inertinite), trace Clay / Pyrite",
+      "texture": "Banded dull & sub-vitreous organic layers, blocky cleat",
+      "grain_size": "Compact amorphous / layered organic matrix",
+      "mohs_hardness_min": 1.5,
+      "mohs_hardness_max": 2.5,
+      "specific_gravity_min": 1.2,
+      "specific_gravity_max": 1.45,
+      "luster": "Alternating dull earthy and shiny vitreous bands",
+      "streak": "Black to dark brownish-black (sooty)",
+      "cleavage": "Blocky rectangular jointing (\"cleat\") along bedding",
+      "fracture": "Brittle, stepped blocky",
+      "crystal_system": "Organic Sedimentary Rock",
+      "color_range": "Jet black to brownish-black.",
+      "diagnostic_features": [
+        "Unusually lightweight for a black rock (SG ~1.3 — roughly half the weight of granite or basalt)",
+        "Smudges fingers or leaves a black streak, and breaks along blocky layers"
+      ],
+      "lookalikes": [
+        {
+          "name": "Anthracite",
+          "specimen_number": "Metamorphic #15",
+          "category": "Metamorphic",
+          "difference": "Metamorphosed coal — uniformly bright metallic-glassy sheen, harder (Mohs 2.5–3), conchoidal break, cleaner to touch."
+        },
+        {
+          "name": "Oil Shale",
+          "specimen_number": "Sedimentary #14",
+          "category": "Sedimentary",
+          "difference": "Noticeably heavier (contains clay/silt, SG ~2.0–2.4) and splits into thin shale sheets."
+        },
+        {
+          "name": "Obsidian",
+          "specimen_number": "Igneous #12",
+          "category": "Igneous",
+          "difference": "Volcanic glass — nearly twice as heavy (SG ~2.4), scratches steel (Mohs 5.5), and leaves no black streak."
+        },
+        {
+          "name": "Graphite Schist",
+          "specimen_number": "Metamorphic #2",
+          "category": "Metamorphic",
+          "difference": "Foliated greasy silver-black metamorphic schist with silicate grains and higher density (~2.5)."
+        }
+      ],
+      "verification_notes": "Scale mass is huge here: compare mass-to-size (SG ~1.3) and check dull/shiny horizontal layering.",
+      "safety_note": "Keep away from open flames/sparks; wash hands after handling.",
+      "reference_image_url": "/assets/specimens/coal.jpg",
+      "reference_image_source": "GeoInformer AI Studio Rock Plate",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "GeoInformer AI Reference Archive"
+    },
+    {
+      "id": "gneiss",
+      "name": "Gneiss",
+      "category": "metamorphic",
+      "rock_subtype": "Foliated Metamorphic · High-Grade",
+      "description": "High-grade foliated metamorphic rock displaying bold alternating bands of light feldspar/quartz and dark mica/amphibole.",
+      "formation_process": "Formed under intense regional heat and directed tectonic pressure from granite or sedimentary protoliths, segregating minerals into light and dark gneissic layers.",
+      "chemical_formula": null,
+      "composition_notes": "Quartz and feldspar light bands alternating with biotite or hornblende dark bands.",
+      "mineral_composition": "Quartz & Feldspar (light bands, 60–80%), Biotite & Hornblende (dark bands, 20–40%)",
+      "texture": "Gneissic compositional banding (coarse foliated)",
+      "grain_size": "Medium to coarse interlocking bands (1–10 mm)",
+      "mohs_hardness_min": 6,
+      "mohs_hardness_max": 7,
+      "specific_gravity_min": 2.65,
+      "specific_gravity_max": 2.9,
+      "luster": "Vitreous/pearly in light bands; submetallic sheen in mica layers",
+      "streak": "Non-diagnostic",
+      "cleavage": "Weak/poor — does not split cleanly like slate or schist",
+      "fracture": "Irregular across bands",
+      "crystal_system": "High-Grade Foliated Metamorphic",
+      "color_range": "Striped or swirled black, white, pink, and gray.",
+      "diagnostic_features": [
+        "Distinct wavy or parallel light-and-dark mineral stripes (gneissic banding)",
+        "Coarse hard crystals that do not flake apart easily like schist"
+      ],
+      "lookalikes": [
+        {
+          "name": "Granite",
+          "specimen_number": "Igneous #2",
+          "category": "Igneous",
+          "difference": "Same minerals, but scattered in random salt-and-pepper interlocking pattern without bands."
+        },
+        {
+          "name": "Mica Schist",
+          "specimen_number": "Metamorphic #3",
+          "category": "Metamorphic",
+          "difference": "Dominated by shiny flat mica flakes rather than thick quartz-feldspar light bands."
+        },
+        {
+          "name": "Amphibolite",
+          "specimen_number": "Metamorphic #7",
+          "category": "Metamorphic",
+          "difference": "Overall much darker black/greenish rock rich in needle-like amphibole + plagioclase, weaker light banding."
+        }
+      ],
+      "verification_notes": "Look along the side profile for continuous dark/light segregated mineral bands vs unoriented granite.",
+      "safety_note": "Wear eye protection before hardness testing.",
+      "reference_image_url": "/assets/specimens/gneiss.jpg",
+      "reference_image_source": "GeoPi Bench Lab Specimen (AMEP #1)",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "Sharkya STEM Geo Lab Archive"
+    },
+    {
+      "id": "schist",
+      "name": "Schist",
+      "category": "metamorphic",
+      "rock_subtype": "Foliated Metamorphic · Medium-Grade",
+      "description": "Medium-grade foliated metamorphic rock packed with aligned visible mica flakes (plus optional chlorite, talc, graphite, or garnet).",
+      "formation_process": "Formed by moderate-to-high pressure and temperature metamorphism of shale or basalt, growing coarse platy minerals aligned parallel to stress.",
+      "chemical_formula": null,
+      "composition_notes": "Muscovite/biotite mica sheets with quartz lenses, and occasional garnet, chlorite, talc, or graphite.",
+      "mineral_composition": "Muscovite / Biotite Mica (40–75%), Quartz, ± Chlorite / Garnet / Talc / Graphite",
+      "texture": "Schistose (wavy, glittering platy foliation)",
+      "grain_size": "Medium to coarse visible platy crystals (1–5 mm)",
+      "mohs_hardness_min": 2.5,
+      "mohs_hardness_max": 5.5,
+      "specific_gravity_min": 2.7,
+      "specific_gravity_max": 3.1,
+      "luster": "Sparkling pearly, silvery, or greasy sheen",
+      "streak": "White to dark gray (black if graphite-rich)",
+      "cleavage": "Splits along wavy mica-rich foliation planes",
+      "fracture": "Scaly, uneven",
+      "crystal_system": "Medium-Grade Foliated Metamorphic",
+      "color_range": "Silvery-gray, dark charcoal, greenish (chlorite), pale pearly (talc), or red-spotted (garnet).",
+      "diagnostic_features": [
+        "Shimmery sparkling surface caused by millions of aligned flat mica flakes",
+        "Wavy, uneven foliation that sparkles under tilted light"
+      ],
+      "lookalikes": [
+        {
+          "name": "Graphite Schist",
+          "specimen_number": "Metamorphic #2",
+          "category": "Metamorphic",
+          "difference": "Dark charcoal-black greasy sheen; writes/smudges dark gray on paper."
+        },
+        {
+          "name": "Mica Schist",
+          "specimen_number": "Metamorphic #3",
+          "category": "Metamorphic",
+          "difference": "Classic silvery muscovite or dark biotite schist bursting with bright flakes."
+        },
+        {
+          "name": "Chlorite Schist",
+          "specimen_number": "Metamorphic #4",
+          "category": "Metamorphic",
+          "difference": "Distinctive dull-to-pearly olive or dark green color from platy chlorite."
+        },
+        {
+          "name": "Garnet Schist",
+          "specimen_number": "Metamorphic #5",
+          "category": "Metamorphic",
+          "difference": "Silvery mica schist studded with rounded dark-red or brown garnet crystals."
+        },
+        {
+          "name": "Talc Schist",
+          "specimen_number": "Metamorphic #8",
+          "category": "Metamorphic",
+          "difference": "Pale whitish-green soapy/greasy feel and very soft (scratched by fingernail, Mohs 1–2)."
+        },
+        {
+          "name": "Phyllite",
+          "specimen_number": "Metamorphic #9",
+          "category": "Metamorphic",
+          "difference": "Fine satiny sheen — grains are too small to pick out individual mica flakes clearly."
+        }
+      ],
+      "verification_notes": "Tilt specimen under a light source to see individual aligned platy crystal reflections and check for garnet, chlorite, talc, or graphite.",
+      "safety_note": "Mica flakes shed easily; wipe pan and wash hands if handling graphite schist.",
+      "reference_image_url": "/assets/specimens/schist.jpg",
+      "reference_image_source": "GeoInformer AI Studio Rock Plate",
+      "reference_image_license": "CC BY-SA 4.0",
+      "reference_image_attribution": "GeoInformer AI Reference Archive"
+    },
+    {
+      "id": "marble",
+      "name": "Marble",
+      "category": "metamorphic",
+      "rock_subtype": "Non-Foliated Metamorphic · Carbonate",
+      "description": "Non-foliated crystalline metamorphic rock produced by recrystallization of limestone or dolomite under heat and pressure.",
+      "formation_process": "Regional or contact metamorphism recrystallized fine limestone/dolomite carbonate mud into a dense, interlocking sugary mosaic of calcite crystals.",
+      "chemical_formula": "CaCO3 / CaMg(CO3)2",
+      "composition_notes": "Interlocking equigranular calcite crystals with occasional graphite, iron oxide, or silicate color veining.",
+      "mineral_composition": "Recrystallized Calcite or Dolomite (85–100%), accessory Graphite / Mica / Serpentine",
+      "texture": "Granoblastic (crystalline, sugary interlocking mosaic)",
+      "grain_size": "Fine to coarse visible crystal faces (0.5–4 mm)",
+      "mohs_hardness_min": 3,
+      "mohs_hardness_max": 4,
+      "specific_gravity_min": 2.65,
+      "specific_gravity_max": 2.85,
+      "luster": "Sugary, subvitreous to pearly on fresh crystal cleavages",
+      "streak": "White",
+      "cleavage": "Individual crystals show rhombohedral cleavage",
+      "fracture": "Sugary granular",
+      "crystal_system": "Non-Foliated Metamorphic Rock",
+      "color_range": "Pure white, cream, pink, gray, green, or black-veined.",
+      "diagnostic_features": [
+        "Sugary sparkling mosaic of interlocking carbonate crystals",
+        "Soft enough to scratch easily with a steel knife (~Mohs 3) and fizzes in dilute acid"
+      ],
+      "lookalikes": [
+        {
+          "name": "Quartzite",
+          "specimen_number": "Metamorphic #10–11",
+          "category": "Metamorphic",
+          "difference": "Looks sugary/crystalline too (white or red/hematite-stained), but is Mohs 7 (scratches glass!) and NEVER fizzes in acid."
+        },
+        {
+          "name": "Limestone",
+          "specimen_number": "Sedimentary #9",
+          "category": "Sedimentary",
+          "difference": "Dull earthy mud texture rather than sparkling recrystallized interlocking crystal faces."
+        },
+        {
+          "name": "Gypsum / Rock Salt",
+          "specimen_number": "Sedimentary #8 & #12",
+          "category": "Sedimentary",
+          "difference": "Much softer (Mohs 2, scratches with fingernail) and does not fizz in dilute HCl."
+        },
+        {
+          "name": "Anorthosite",
+          "specimen_number": "Igneous #4",
+          "category": "Igneous",
+          "difference": "Hard feldspar rock (Mohs 6) that does not scratch with steel and does not fizz in acid."
+        }
+      ],
+      "verification_notes": "ALWAYS run the Mohs hardness check (steel knife scratches Marble at 3, fails on Quartzite at 7) before acid testing.",
+      "safety_note": "Wear eye protection for steel-scratch or dilute acid effervescence checks.",
+      "reference_image_url": "/assets/specimens/marble.jpg",
+      "reference_image_source": "Wikimedia Commons (White marble, GeoDIL 507)",
+      "reference_image_license": "CC0",
+      "reference_image_attribution": "GeoDIL / Wikimedia Commons"
+    },
+    {
+      "id": "slate",
+      "name": "Slate",
+      "category": "metamorphic",
+      "rock_subtype": "Foliated Metamorphic · Low-Grade",
+      "description": "Very fine-grained low-grade foliated metamorphic rock with crisp planar slaty cleavage derived from shale.",
+      "formation_process": "Low-grade regional metamorphism compressed and slightly recrystallized shale clays into aligned microscopic mica and chlorite sheets.",
+      "chemical_formula": null,
+      "composition_notes": "Aligned microcrystalline muscovite, chlorite, and quartz derived from mudstone/shale.",
+      "mineral_composition": "Microcrystalline Mica & Chlorite (55–70%), Fine Quartz (25–40%)",
+      "texture": "Slaty cleavage (ultra-fine flat foliation)",
+      "grain_size": "Microscopic (<0.1 mm, dull smooth surface)",
+      "mohs_hardness_min": 3,
+      "mohs_hardness_max": 4.5,
+      "specific_gravity_min": 2.7,
+      "specific_gravity_max": 2.85,
+      "luster": "Dull to subtle silky sheen on flat cleavage faces",
+      "streak": "Light gray",
+      "cleavage": "Strong planar slaty cleavage splitting into smooth flat sheets",
+      "fracture": "Flat, tabular",
+      "crystal_system": "Low-Grade Foliated Metamorphic",
+      "color_range": "Charcoal gray, blue-gray, black, green, or purplish.",
+      "diagnostic_features": [
+        "Splits into hard, durable flat sheets without crumbling",
+        "Produces a clear metallic/porcelain ring when tapped lightly (unlike dull flaky shale)"
+      ],
+      "lookalikes": [
+        {
+          "name": "Phyllite",
+          "specimen_number": "Metamorphic #9",
+          "category": "Metamorphic",
+          "difference": "Higher grade than slate — wavy/wrinkled surface with an unmistakable glossy satin sheen."
+        },
+        {
+          "name": "Shale",
+          "specimen_number": "Sedimentary #5",
+          "category": "Sedimentary",
+          "difference": "Softer, dull, crumbly sedimentary layers that smell earthy when damp and thud when tapped."
+        },
+        {
+          "name": "Hornfels",
+          "specimen_number": "Metamorphic #14",
+          "category": "Metamorphic",
+          "difference": "Contact-metamorphosed dark rock — non-foliated, does NOT split into flat sheets."
+        },
+        {
+          "name": "Basalt",
+          "specimen_number": "Igneous #8",
+          "category": "Igneous",
+          "difference": "Igneous volcanic rock — non-foliated, harder (Mohs 5.5–6.5), and breaks irregularly."
+        },
+        {
+          "name": "Graphite Schist",
+          "specimen_number": "Metamorphic #2",
+          "category": "Metamorphic",
+          "difference": "Much softer, greasy feel, and rubs dark graphite onto fingers or paper."
+        }
+      ],
+      "verification_notes": "Examine the edge for flat parallel slaty foliation and tap gently to hear the crisp resonant ring.",
+      "safety_note": "Thin cleaved edges can be sharp.",
+      "reference_image_url": "/assets/specimens/slate.jpg",
+      "reference_image_source": "Wikimedia Commons (Gray slate, GeoDIL 15)",
+      "reference_image_license": "CC0",
+      "reference_image_attribution": "GeoDIL / Wikimedia Commons"
+    }
+  ]
+}

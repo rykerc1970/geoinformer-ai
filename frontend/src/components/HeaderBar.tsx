@@ -96,11 +96,11 @@ export function HeaderBar({
             <button
               type="button"
               onClick={onOpenTestModal}
+              aria-label="Upload specimen image"
               className="btn btn-md btn-compact !h-10 sm:!h-9 !px-3 sm:!px-3.5 btn-header-cta"
             >
               <Upload className="w-4 h-4" aria-hidden="true" />
-              <span className="sm:hidden">Test</span>
-              <span className="hidden sm:inline">Test Specimen</span>
+              <span>Upload</span>
             </button>
           </div>
         </div>

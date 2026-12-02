@@ -1,23 +1,103 @@
 {
-  "version": "1.0.0",
+  "version": "rocks16-v8c",
   "project_name": "GeoInformer AI",
   "num_classes": 16,
   "classes": [
-    {"index": 0, "id": "granite", "name": "Granite", "category": "rock"},
-    {"index": 1, "id": "basalt", "name": "Basalt", "category": "rock"},
-    {"index": 2, "id": "sandstone", "name": "Sandstone", "category": "rock"},
-    {"index": 3, "id": "limestone", "name": "Limestone", "category": "rock"},
-    {"index": 4, "id": "shale", "name": "Shale", "category": "rock"},
-    {"index": 5, "id": "marble", "name": "Marble", "category": "rock"},
-    {"index": 6, "id": "slate", "name": "Slate", "category": "rock"},
-    {"index": 7, "id": "quartz", "name": "Quartz", "category": "mineral_ore"},
-    {"index": 8, "id": "calcite", "name": "Calcite", "category": "mineral_ore"},
-    {"index": 9, "id": "gypsum", "name": "Gypsum", "category": "mineral_ore"},
-    {"index": 10, "id": "halite", "name": "Halite", "category": "mineral_ore"},
-    {"index": 11, "id": "pyrite", "name": "Pyrite", "category": "mineral_ore"},
-    {"index": 12, "id": "galena", "name": "Galena", "category": "mineral_ore"},
-    {"index": 13, "id": "magnetite", "name": "Magnetite", "category": "mineral_ore"},
-    {"index": 14, "id": "fossil_bearing_material", "name": "Fossil-bearing material", "category": "visual_triage"},
-    {"index": 15, "id": "meteorite_like_specimen", "name": "Meteorite-like specimen", "category": "visual_triage"}
+    {
+      "index": 0,
+      "id": "granite",
+      "name": "Granite",
+      "category": "igneous"
+    },
+    {
+      "index": 1,
+      "id": "basalt",
+      "name": "Basalt",
+      "category": "igneous"
+    },
+    {
+      "index": 2,
+      "id": "rhyolite",
+      "name": "Rhyolite",
+      "category": "igneous"
+    },
+    {
+      "index": 3,
+      "id": "obsidian",
+      "name": "Obsidian",
+      "category": "igneous"
+    },
+    {
+      "index": 4,
+      "id": "pumice",
+      "name": "Pumice",
+      "category": "igneous"
+    },
+    {
+      "index": 5,
+      "id": "scoria",
+      "name": "Scoria",
+      "category": "igneous"
+    },
+    {
+      "index": 6,
+      "id": "conglomerate",
+      "name": "Conglomerate",
+      "category": "sedimentary"
+    },
+    {
+      "index": 7,
+      "id": "sandstone",
+      "name": "Sandstone",
+      "category": "sedimentary"
+    },
+    {
+      "index": 8,
+      "id": "shale",
+      "name": "Shale",
+      "category": "sedimentary"
+    },
+    {
+      "index": 9,
+      "id": "limestone",
+      "name": "Limestone",
+      "category": "sedimentary"
+    },
+    {
+      "index": 10,
+      "id": "fossil_limestone",
+      "name": "Fossil Limestone",
+      "category": "sedimentary"
+    },
+    {
+      "index": 11,
+      "id": "coal",
+      "name": "Bituminous Coal",
+      "category": "sedimentary"
+    },
+    {
+      "index": 12,
+      "id": "gneiss",
+      "name": "Gneiss",
+      "category": "metamorphic"
+    },
+    {
+      "index": 13,
+      "id": "schist",
+      "name": "Schist",
+      "category": "metamorphic"
+    },
+    {
+      "index": 14,
+      "id": "marble",
+      "name": "Marble",
+      "category": "metamorphic"
+    },
+    {
+      "index": 15,
+      "id": "slate",
+      "name": "Slate",
+      "category": "metamorphic"
+    }
   ]
 }

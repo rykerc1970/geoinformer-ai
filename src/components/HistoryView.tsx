@@ -64,7 +64,7 @@ export function HistoryView({
   const [exportBanner, setExportBanner] = useState<string | null>(null);
 
   const [triageScanId, setTriageScanId] = useState<string | null>(null);
-  const [triageCorrection, setTriageCorrection] = useState<string>('pyrite');
+  const [triageCorrection, setTriageCorrection] = useState<string>(specimens[0]?.id || 'granite');
   const [triageNotes, setTriageNotes] = useState<string>('');
 
   const filtered = useMemo(
@@ -124,7 +124,7 @@ export function HistoryView({
       scan.user_verification.corrected_specimen_id ||
         scan.predicted_class_id ||
         specimens[0]?.id ||
-        'pyrite'
+        'granite'
     );
     setTriageNotes(scan.user_verification.notes ?? '');
   };
@@ -375,9 +375,9 @@ export function HistoryView({
             className="input-control"
           >
             <option value="all">All Categories</option>
-            <option value="rock">Rocks</option>
-            <option value="mineral_ore">Minerals & Ores</option>
-            <option value="visual_triage">Visual Triage</option>
+            <option value="igneous">Igneous Rocks</option>
+            <option value="sedimentary">Sedimentary Rocks</option>
+            <option value="metamorphic">Metamorphic Rocks</option>
           </select>
 
           <select
@@ -945,7 +945,7 @@ export function HistoryView({
                     type="text"
                     value={triageNotes}
                     onChange={(e) => setTriageNotes(e.target.value)}
-                    placeholder="Add streak, hardness, lighting, or out-of-scope note..."
+                    placeholder="Add grain size, fizz test, hardness, foliation, or kit number note..."
                     className="input-control w-full"
                   />
                 </div>

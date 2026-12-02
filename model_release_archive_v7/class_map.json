@@ -1,0 +1,23 @@
+{
+  "version": "1.0.0",
+  "project_name": "GeoInformer AI",
+  "num_classes": 16,
+  "classes": [
+    {"index": 0, "id": "granite", "name": "Granite", "category": "rock"},
+    {"index": 1, "id": "basalt", "name": "Basalt", "category": "rock"},
+    {"index": 2, "id": "sandstone", "name": "Sandstone", "category": "rock"},
+    {"index": 3, "id": "limestone", "name": "Limestone", "category": "rock"},
+    {"index": 4, "id": "shale", "name": "Shale", "category": "rock"},
+    {"index": 5, "id": "marble", "name": "Marble", "category": "rock"},
+    {"index": 6, "id": "slate", "name": "Slate", "category": "rock"},
+    {"index": 7, "id": "quartz", "name": "Quartz", "category": "mineral_ore"},
+    {"index": 8, "id": "calcite", "name": "Calcite", "category": "mineral_ore"},
+    {"index": 9, "id": "gypsum", "name": "Gypsum", "category": "mineral_ore"},
+    {"index": 10, "id": "halite", "name": "Halite", "category": "mineral_ore"},
+    {"index": 11, "id": "pyrite", "name": "Pyrite", "category": "mineral_ore"},
+    {"index": 12, "id": "galena", "name": "Galena", "category": "mineral_ore"},
+    {"index": 13, "id": "magnetite", "name": "Magnetite", "category": "mineral_ore"},
+    {"index": 14, "id": "fossil_bearing_material", "name": "Fossil-bearing material", "category": "visual_triage"},
+    {"index": 15, "id": "meteorite_like_specimen", "name": "Meteorite-like specimen", "category": "visual_triage"}
+  ]
+}

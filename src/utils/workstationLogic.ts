@@ -1103,3 +1103,190 @@ export function formatScanSourceLabel(
   if (source === 'device-camera') return compact ? 'Phone/Tablet Cam' : 'Phone / Tablet Camera';
   return compact ? 'Upload' : 'Browser Upload';
 }
+
+export function formatUptimeDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+    return '—';
+  }
+  const total = Math.floor(seconds);
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (days > 0) return `${days}d ${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+}
+
+export function buildFallbackSystemMonitor(health: HealthPayload): {
+  collected_at: string;
+  hostname: string;
+  uptime_seconds: number | null;
+  cpu_percent: number | null;
+  cpu_per_core: number[];
+  cpu_temp_c: number | null;
+  cpu_freq_mhz: number | null;
+  load_avg: [number, number, number] | null;
+  throttled_raw: string | null;
+  undervoltage_now: boolean;
+  throttled_now: boolean;
+  mem_total_mb: number | null;
+  mem_used_mb: number | null;
+  mem_available_mb: number | null;
+  mem_percent: number | null;
+  swap_total_mb: number | null;
+  swap_used_mb: number | null;
+  disk_total_gb: number | null;
+  disk_used_gb: number | null;
+  disk_free_gb: number | null;
+  disk_percent: number | null;
+  net_interfaces: Array<{ name: string; ip: string | null; rx_kb: number | null; tx_kb: number | null }>;
+  processes: Array<{ pid: number; name: string; cpu_percent: number; mem_percent: number; mem_mb: number }>;
+} {
+  const totalMb = health.host.system_total_mb ?? health.host.memory?.system_total_mb ?? null;
+  const availMb = health.host.system_available_mb ?? health.host.memory?.system_available_mb ?? null;
+  const usedMb =
+    totalMb !== null && availMb !== null ? Number(Math.max(0, totalMb - availMb).toFixed(1)) : null;
+  const memPct =
+    totalMb && usedMb !== null && totalMb > 0 ? Number(((usedMb / totalMb) * 100).toFixed(1)) : null;
+
+  const diskTotal = health.storage.total_gb > 0 ? health.storage.total_gb : null;
+  const diskFree = health.storage.total_gb > 0 ? health.storage.free_gb : null;
+  const diskUsed =
+    diskTotal !== null && diskFree !== null
+      ? Number(Math.max(0, diskTotal - diskFree).toFixed(2))
+      : null;
+
+  return {
+    collected_at: new Date().toISOString(),
+    hostname: health.host.hostname,
+    uptime_seconds: health.host.uptime_seconds,
+    cpu_percent: null,
+    cpu_per_core: [],
+    cpu_temp_c: health.host.cpu_temp_c,
+    cpu_freq_mhz: null,
+    load_avg: null,
+    throttled_raw: health.host.throttled_raw ?? health.host.throttling?.raw ?? null,
+    undervoltage_now: Boolean(health.host.throttling?.undervoltage_now),
+    throttled_now: Boolean(health.host.throttling?.throttled_now),
+    mem_total_mb: totalMb,
+    mem_used_mb: usedMb,
+    mem_available_mb: availMb,
+    mem_percent: memPct,
+    swap_total_mb: null,
+    swap_used_mb: null,
+    disk_total_gb: diskTotal,
+    disk_used_gb: diskUsed,
+    disk_free_gb: diskFree,
+    disk_percent: diskTotal ? health.storage.used_percent : null,
+    net_interfaces: [],
+    processes: [],
+  };
+}
+
+export function sortWifiNetworks<
+  T extends { ssid: string; signal: number; security: string; in_use: boolean },
+>(networks: T[]): T[] {
+  const bySsid = new Map<string, T>();
+  for (const net of networks) {
+    const ssid = (net.ssid || '').trim();
+    if (!ssid) continue;
+    const prev = bySsid.get(ssid);
+    if (!prev || (net.in_use && !prev.in_use) || (!prev.in_use && net.signal > prev.signal)) {
+      bySsid.set(ssid, { ...net, ssid });
+    }
+  }
+  return Array.from(bySsid.values()).sort((a, b) => {
+    if (a.in_use !== b.in_use) return a.in_use ? -1 : 1;
+    if (b.signal !== a.signal) return b.signal - a.signal;
+    return a.ssid.localeCompare(b.ssid);
+  });
+}
+
+export function sortSavedWifiProfiles<
+  T extends { name: string; ssid: string; autoconnect: boolean; priority: number; in_use: boolean },
+>(profiles: T[]): T[] {
+  return [...profiles]
+    .filter((p) => (p.name || p.ssid || '').trim().length > 0)
+    .sort((a, b) => {
+      if (a.in_use !== b.in_use) return a.in_use ? -1 : 1;
+      if (a.autoconnect !== b.autoconnect) return a.autoconnect ? -1 : 1;
+      if (b.priority !== a.priority) return b.priority - a.priority;
+      return (a.ssid || a.name).localeCompare(b.ssid || b.name);
+    });
+}
+
+export interface AdvisoryLookalikeItem {
+  name: string;
+  source: 'model_runner_up' | 'geological_lookalike';
+  scorePct?: number;
+  specimenNumber?: string;
+  category?: string;
+  difference: string;
+}
+
+export function formatRockCategoryLabel(category: string | null | undefined): string {
+  switch (category) {
+    case 'igneous':
+      return 'Igneous Rock';
+    case 'sedimentary':
+      return 'Sedimentary Rock';
+    case 'metamorphic':
+      return 'Metamorphic Rock';
+    case 'rock':
+      return 'Rock';
+    default:
+      return category ? String(category).replace(/_/g, ' ') : 'Rock Specimen';
+  }
+}
+
+export function buildAdvisoryLookalikes(
+  scan: ScanRecord | null | undefined,
+  specimen: Specimen | null | undefined,
+  specimensById: Record<string, Specimen>
+): AdvisoryLookalikeItem[] {
+  if (!specimen) return [];
+
+  const items: AdvisoryLookalikeItem[] = [];
+  const seen = new Set<string>([specimen.name.trim().toLowerCase()]);
+
+  for (const lk of specimen.lookalikes ?? []) {
+    const key = lk.name.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    items.push({
+      name: lk.name,
+      source: 'geological_lookalike',
+      specimenNumber: lk.specimen_number,
+      category: lk.category,
+      difference: lk.difference,
+    });
+  }
+
+  const candidates = scan?.top_candidates ?? [];
+  for (const cand of candidates) {
+    const nameKey = cand.name.trim().toLowerCase();
+    if (
+      !nameKey ||
+      cand.class_id === specimen.id ||
+      seen.has(nameKey) ||
+      cand.score < 0.05
+    ) {
+      continue;
+    }
+    seen.add(nameKey);
+    const runnerSpec = specimensById[cand.class_id];
+    items.push({
+      name: runnerSpec?.name ?? cand.name,
+      source: 'model_runner_up',
+      scorePct: Number((cand.score * 100).toFixed(1)),
+      category: runnerSpec ? formatRockCategoryLabel(runnerSpec.category) : undefined,
+      difference:
+        runnerSpec?.diagnostic_features?.[0] ??
+        `Visual runner-up (${(cand.score * 100).toFixed(1)}% score) — confirm texture, hardness, and acid check physically.`,
+    });
+  }
+
+  return items;
+}

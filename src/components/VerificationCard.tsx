@@ -15,7 +15,7 @@ interface VerificationCardProps {
 
 export function VerificationCard({ scan, specimens, onVerify }: VerificationCardProps) {
   const [selectedCorrection, setSelectedCorrection] = useState<string>(
-    scan.user_verification.corrected_specimen_id || scan.predicted_class_id || specimens[0]?.id || 'pyrite'
+    scan.user_verification.corrected_specimen_id || scan.predicted_class_id || specimens[0]?.id || 'granite'
   );
   const [notes, setNotes] = useState<string>(scan.user_verification.notes ?? '');
   const [showCorrectionPicker, setShowCorrectionPicker] = useState(
@@ -24,7 +24,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
 
   useEffect(() => {
     setSelectedCorrection(
-      scan.user_verification.corrected_specimen_id || scan.predicted_class_id || specimens[0]?.id || 'pyrite'
+      scan.user_verification.corrected_specimen_id || scan.predicted_class_id || specimens[0]?.id || 'granite'
     );
     setNotes(scan.user_verification.notes ?? '');
     setShowCorrectionPicker(scan.user_verification.status === 'corrected');
@@ -146,7 +146,7 @@ export function VerificationCard({ scan, specimens, onVerify }: VerificationCard
           type="text"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Add streak, magnet, or hardness notes..."
+          placeholder="Add grain texture, fizz test, hardness, or kit number notes..."
           className="input-control w-full sm:flex-1"
         />
         {notesDirty && (

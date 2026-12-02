@@ -1,6 +1,6 @@
 {
-  "model_version": "v1.0.0-mv2-1.4-distilled",
-  "architecture": "MobileNetV2_alpha1.4",
+  "model_version": "rocks16-mobilenetv2_14_ms3-v8c",
+  "architecture": "MobileNetV2_alpha1.4_multiscale_distilled",
   "litert_runtime_mode": "litert_default",
   "input_size": [
     224,
@@ -9,12 +9,12 @@
   ],
   "num_classes": 16,
   "quantization": "full_integer_int8",
-  "tflite_sha256": "f8aefb3968b5c90fded714df77df4752faea98d899cd1ce7126c73ed11d49881",
-  "class_map_sha256": "46a65e80c32153b8c4ff5a75ef797e62e708e3e414dff3e3a2b7d5fb5af03dd1",
-  "preprocessing_version": "pp-v1.0.0",
-  "calibration_version": "cal-v1.0.0",
-  "export_date_utc": "2026-11-27T23:43:32.392229+00:00",
+  "tflite_sha256": "9ec7dade38a28266ae464d7c887009b643d2f56e47c95bd5161fe7c931e003b5",
+  "class_map_sha256": "d336274eda34a5557088695535dddbdfd2deecbd07e4a1a1cb33f8bf4e3c8c0a",
+  "preprocessing_version": "pp-roi-v4",
+  "calibration_version": "cal-rocks16-v8c",
+  "export_date_utc": "2026-12-02T07:19:00+00:00",
   "expected_runtime": "ai-edge-litert>=2.4.0 (Interpreter API)",
-  "test_int8_top1": 0.6476793248945147,
-  "test_int8_macro_f1": 0.6213290331942651
+  "test_int8_top1": 0.6067,
+  "test_int8_macro_f1": 0.5902
 }

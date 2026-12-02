@@ -4,6 +4,7 @@ import type {
   DeviceCameraFacing,
   HealthPayload,
   Hx711ConfigInput,
+  ScaleCalibrationRecord,
   ScaleStatus,
   ScanRecord,
   Specimen,
@@ -113,7 +114,8 @@ export function decisionLabel(status: DecisionStatus): string {
 export function formatMassReadout(
   valueG: number | null,
   status: string | null | undefined,
-  connected = true
+  connected = true,
+  options?: { showUnsettledReading?: boolean }
 ): { primary: string; detail: string; available: boolean } {
   if (status === 'not_applicable') {
     return {
@@ -143,18 +145,43 @@ export function formatMassReadout(
       available: false,
     };
   }
-  if (status === 'needs_calibration') {
+  if (status === 'needs_calibration' || status === 'uncalibrated') {
     return {
       primary: 'Needs calibration',
       detail: 'Record two-point calibration in Hardware Setup',
       available: false,
     };
   }
-  if (valueG === null || valueG === undefined || status !== 'stable') {
+
+  const showLiveUnsettled =
+    Boolean(options?.showUnsettledReading) &&
+    (status === 'unstable' || status === 'warming_up');
+
+  if (
+    valueG === null ||
+    valueG === undefined ||
+    !Number.isFinite(valueG) ||
+    (status !== 'stable' && !showLiveUnsettled)
+  ) {
     return {
       primary: 'Mass unavailable',
       detail: status ? `Sensor state: ${status.replace(/_/g, ' ')}` : 'Sensor not ready',
       available: false,
+    };
+  }
+
+  if (status === 'warming_up') {
+    return {
+      primary: `${valueG.toFixed(2)} g`,
+      detail: 'Warming up HX711 live stream',
+      available: true,
+    };
+  }
+  if (status === 'unstable') {
+    return {
+      primary: `${valueG.toFixed(2)} g`,
+      detail: 'Live reading — settling on pan',
+      available: true,
     };
   }
   return {
@@ -334,17 +361,14 @@ export function detectReversedWiring(
 }
 
 export function runComponentDiagnostics(input: {
-  backendMode: 'checking' | 'live' | 'preview';
+  backendMode: 'checking' | 'live' | 'offline';
   health: HealthPayload;
   scale: ScaleStatus;
+  activeCalibration?: ScaleCalibrationRecord | null;
   lastCameraCheckOk?: boolean | null;
-  isSecureContext?: boolean;
 }): ComponentDiagnostic[] {
   const results: ComponentDiagnostic[] = [];
-  const { backendMode, health, scale, lastCameraCheckOk } = input;
-  const isSecureContext =
-    input.isSecureContext ??
-    (typeof window !== 'undefined' ? Boolean(window.isSecureContext) : true);
+  const { backendMode, health, scale, activeCalibration, lastCameraCheckOk } = input;
 
   // 1. Raspberry Pi Host & Daemon Link
   if (backendMode === 'live') {
@@ -353,7 +377,7 @@ export function runComponentDiagnostics(input: {
     if (throttled) {
       results.push({
         id: 'host_link',
-        component: 'Pi 3B Host & FastAPI Daemon',
+        component: 'Pi 3B Host',
         status: 'warn',
         summary: 'Connected with power/thermal throttling',
         detail: `Throttling=${health.host.throttled_raw ?? 'flagged'} · CPU ${temp ?? '—'} °C. Use a stable 5V/2.5A PSU.`,
@@ -361,19 +385,19 @@ export function runComponentDiagnostics(input: {
     } else {
       results.push({
         id: 'host_link',
-        component: 'Pi 3B Host & FastAPI Daemon',
+        component: 'Pi 3B Host',
         status: 'pass',
         summary: `Connected (${health.host.hostname})`,
-        detail: `CPU ${temp ?? '—'} °C · RSS ${health.host.process_rss_mb ?? '—'} MiB · Throttling ${health.host.throttled_raw ?? '0x0'}`,
+        detail: `CPU ${temp ?? '—'} °C · Throttling ${health.host.throttled_raw ?? '0x0'}`,
       });
     }
   } else {
     results.push({
       id: 'host_link',
-      component: 'Pi 3B Host & FastAPI Daemon',
-      status: 'warn',
-      summary: 'Offline Preview (No Pi daemon reachable)',
-      detail: 'Running local browser workstation mode. Connect over LAN/AP to probe physical GPIO and camera.',
+      component: 'Pi 3B Host',
+      status: 'fail',
+      summary: 'Offline (No Pi daemon reachable)',
+      detail: 'Connect to http://pi.local:8000 (or your HTTPS URL) to access Pi camera and scale hardware.',
     });
   }
 
@@ -402,11 +426,9 @@ export function runComponentDiagnostics(input: {
     results.push({
       id: 'camera',
       component: `Camera (${health.camera.model})`,
-      status: lastCameraCheckOk ? 'pass' : 'warn',
-      summary: lastCameraCheckOk ? 'Preview capture test passed' : 'Simulated camera stage (Pi offline)',
-      detail: 'Press Test Camera Capture to verify capture pipeline & quality gate in browser mode.',
-      actionLabel: 'Test Camera Capture',
-      actionKey: 'test_camera',
+      status: 'warn',
+      summary: 'Pi offline — camera unavailable',
+      detail: 'Connect to the Raspberry Pi station to verify OV5647 capture.',
     });
   }
 
@@ -422,6 +444,10 @@ export function runComponentDiagnostics(input: {
   const railFault =
     scale.raw_counts !== null &&
     (scale.raw_counts === 0 || scale.raw_counts === -1 || Math.abs(scale.raw_counts) >= 8388607);
+  const invalidCalFactor =
+    Boolean(activeCalibration) &&
+    (!Number.isFinite(activeCalibration!.scale_factor_counts_per_g) ||
+      activeCalibration!.scale_factor_counts_per_g <= 10);
 
   if (!pinCheck.valid) {
     results.push({
@@ -439,19 +465,39 @@ export function runComponentDiagnostics(input: {
       component: 'HX711 ADC & Load Cell',
       status: 'fail',
       summary: 'No scale connected',
-      detail: `No HX711 response on DT=BCM ${scale.dt_bcm}, SCK=BCM ${scale.sck_bcm}. Verify VCC (3.3V), GND, DT, and SCK pins.`,
+      detail: `No HX711 response on DT=BCM ${scale.dt_bcm}, SCK=BCM ${scale.sck_bcm}. Check VCC, GND, DT, and SCK wiring.`,
       actionLabel: 'Check GPIO Pins',
       actionKey: 'fix_pins',
     });
-  } else if (railFault || scale.overload_status === 'overload') {
+  } else if (railFault) {
     results.push({
       id: 'hx711_scale',
       component: 'HX711 ADC & Load Cell',
       status: 'fail',
-      summary: 'Load cell rail fault / overload',
-      detail: `Raw ADC=${scale.raw_counts ?? '—'}. Inspect E+/E-/A+/A- bridge wires or remove excess weight.`,
-      actionLabel: 'Invert A+ / A- Polarity',
-      actionKey: 'invert_polarity',
+      summary: 'Load cell rail saturation fault',
+      detail: `Raw ADC=${scale.raw_counts ?? '—'}. Inspect E+/E-/A+/A- bridge wires and HX711 power.`,
+      actionLabel: 'Check GPIO Pins',
+      actionKey: 'fix_pins',
+    });
+  } else if (invalidCalFactor) {
+    results.push({
+      id: 'hx711_scale',
+      component: 'HX711 ADC & Load Cell',
+      status: 'fail',
+      summary: `Invalid calibration v${activeCalibration!.version} (${activeCalibration!.scale_factor_counts_per_g.toFixed(1)} counts/g)`,
+      detail: `HX711 is reading raw=${scale.raw_counts?.toLocaleString() ?? '—'}, but saved calibration factor is invalid. Tare empty pan first, then recalibrate with a known weight.`,
+      actionLabel: 'Tare Empty Pan',
+      actionKey: 'tare_pan',
+    });
+  } else if (scale.overload_status === 'overload') {
+    results.push({
+      id: 'hx711_scale',
+      component: 'HX711 ADC & Load Cell',
+      status: 'fail',
+      summary: 'Scale overload (offset or weight exceeded)',
+      detail: `Raw ADC=${scale.raw_counts?.toLocaleString() ?? '—'} vs Tare Offset=${scale.tare_offset_counts.toFixed(0)}. Remove any heavy load, tare empty pan, and check A+/A- polarity.`,
+      actionLabel: 'Tare Empty Pan',
+      actionKey: 'tare_pan',
     });
   } else if (detectReversedWiring(scale)) {
     results.push({
@@ -459,7 +505,7 @@ export function runComponentDiagnostics(input: {
       component: 'HX711 ADC & Load Cell',
       status: 'warn',
       summary: `Negative reading (${scale.reading_g?.toFixed(2)} g) — A+ / A- reversed`,
-      detail: 'Load cell signal moves negative under weight. Swap A+ and A- in software or physically on the HX711.',
+      detail: 'Swap A+ and A- in software below or swap White/Green wires on the HX711.',
       actionLabel: 'Invert A+ / A- Polarity',
       actionKey: 'invert_polarity',
     });
@@ -478,8 +524,8 @@ export function runComponentDiagnostics(input: {
       id: 'hx711_scale',
       component: 'HX711 ADC & Load Cell',
       status: 'warn',
-      summary: 'Connected — needs reference calibration',
-      detail: 'Tare is valid, but two-point counts/g calibration has not been saved.',
+      summary: 'Connected — needs calibration',
+      detail: 'Tare is valid, but counts/g calibration has not been saved yet.',
       actionLabel: 'Calibrate Scale',
       actionKey: 'calibrate',
     });
@@ -488,8 +534,8 @@ export function runComponentDiagnostics(input: {
       id: 'hx711_scale',
       component: 'HX711 ADC & Load Cell',
       status: 'warn',
-      summary: 'Connected — reading settling / noisy',
-      detail: `Spread=${scale.spread_g?.toFixed(3) ?? '—'} g on DT=BCM ${scale.dt_bcm}, SCK=BCM ${scale.sck_bcm}. Check table vibration or loose shield.`,
+      summary: 'Connected — reading settling',
+      detail: `Spread=${scale.spread_g?.toFixed(3) ?? '—'} g on DT=BCM ${scale.dt_bcm}, SCK=BCM ${scale.sck_bcm}.`,
     });
   } else {
     results.push({
@@ -497,60 +543,30 @@ export function runComponentDiagnostics(input: {
       component: 'HX711 ADC & Load Cell',
       status: 'pass',
       summary: `Connected & stable (${scale.reading_g?.toFixed(2) ?? '0.00'} g)`,
-      detail: `DT=BCM ${scale.dt_bcm} · SCK=BCM ${scale.sck_bcm} · ${scale.polarity_inverted ? 'Polarity Inverted (A+/A- swapped)' : 'Polarity Normal'} · Cal v${scale.calibration_version}`,
+      detail: `DT=BCM ${scale.dt_bcm} · SCK=BCM ${scale.sck_bcm} · ${scale.polarity_inverted ? 'Polarity Inverted' : 'Polarity Normal'} · Cal v${scale.calibration_version}`,
     });
   }
 
-  // 4. LiteRT Inference Runtime
-  if (health.model.num_classes >= 16 && Boolean(health.model.model_version)) {
-    results.push({
-      id: 'litert_model',
-      component: 'LiteRT Vision Pipeline',
-      status: 'pass',
-      summary: `${health.model.model_version} (${health.model.num_classes} classes)`,
-      detail: `${health.model.runtime_backend} ${health.model.runtime_version} · ${health.model.num_threads} XNNPACK threads`,
-    });
-  } else {
-    results.push({
-      id: 'litert_model',
-      component: 'LiteRT Vision Pipeline',
-      status: 'fail',
-      summary: 'Model metadata incomplete',
-      detail: 'Verify .tflite model and 16-class label index on station storage.',
-    });
+  // 4. Local Storage & Database
+  if (backendMode === 'live') {
+    if (health.database.sqlite_integrity === 'ok' && !health.storage.low_space_warning) {
+      results.push({
+        id: 'sqlite_storage',
+        component: 'Local Storage & SQLite',
+        status: 'pass',
+        summary: `${health.storage.free_gb} GB free · ${health.database.total_scans} scan(s)`,
+        detail: `${health.model.model_version} · ${health.database.sqlite_wal_mode.toUpperCase()} healthy`,
+      });
+    } else {
+      results.push({
+        id: 'sqlite_storage',
+        component: 'Local Storage & SQLite',
+        status: 'warn',
+        summary: health.storage.low_space_warning ? 'Low disk space warning' : 'Database check flagged',
+        detail: `Integrity=${health.database.sqlite_integrity} · Free=${health.storage.free_gb} GB`,
+      });
+    }
   }
-
-  // 5. SQLite WAL & Storage
-  if (health.database.sqlite_integrity === 'ok' && !health.storage.low_space_warning) {
-    results.push({
-      id: 'sqlite_storage',
-      component: 'SQLite WAL & Local Storage',
-      status: 'pass',
-      summary: `${health.database.sqlite_wal_mode.toUpperCase()} healthy · ${health.storage.free_gb} GB free`,
-      detail: `${health.database.total_scans} scan(s) logged at ${health.storage.data_root}`,
-    });
-  } else {
-    results.push({
-      id: 'sqlite_storage',
-      component: 'SQLite WAL & Local Storage',
-      status: 'warn',
-      summary: health.storage.low_space_warning ? 'Low disk space warning' : 'Database check flagged',
-      detail: `Integrity=${health.database.sqlite_integrity} · Free=${health.storage.free_gb} GB`,
-    });
-  }
-
-  // 6. Browser Secure Origin (HTTPS / Reverse Proxy for Direct Phone Camera)
-  results.push({
-    id: 'secure_origin',
-    component: 'HTTPS & Phone Camera Link',
-    status: isSecureContext ? 'pass' : 'warn',
-    summary: isSecureContext
-      ? 'Secure origin active (live WebRTC camera allowed)'
-      : 'Plain HTTP origin (live stream blocked)',
-    detail: isSecureContext
-      ? 'Direct phone/tablet live camera streaming is enabled. Photos auto-scale to ≤1296px JPEG to pass reverse proxy limits.'
-      : 'Access via your Tailscale HTTPS Nginx reverse proxy to enable live phone/tablet viewfinder streaming (OS camera capture still works).',
-  });
 
   return results;
 }
@@ -822,10 +838,12 @@ export function normalizeScaleStatus(raw: unknown, fallback: ScaleStatus): Scale
   const validStability = new Set<ScaleStatus['stability_status']>([
     'stable',
     'unstable',
+    'warming_up',
     'overload',
     'disconnected',
     'needs_tare',
     'needs_calibration',
+    'uncalibrated',
   ]);
 
   const rawReading =
@@ -836,7 +854,7 @@ export function normalizeScaleStatus(raw: unknown, fallback: ScaleStatus): Scale
         : 'mass_g' in obj
           ? obj.mass_g
           : undefined;
-  const reading_g =
+  let reading_g =
     rawReading === null
       ? null
       : typeof rawReading === 'number' && Number.isFinite(rawReading)
@@ -889,12 +907,25 @@ export function normalizeScaleStatus(raw: unknown, fallback: ScaleStatus): Scale
     return typeof val === 'number' && Number.isFinite(val) ? val : prev;
   };
 
+  const backendProvidedPolarity =
+    typeof obj.polarity_inverted === 'boolean' || typeof obj.invert_polarity === 'boolean';
   const polarity_inverted =
     typeof obj.polarity_inverted === 'boolean'
       ? obj.polarity_inverted
       : typeof obj.invert_polarity === 'boolean'
         ? obj.invert_polarity
         : fallback.polarity_inverted ?? false;
+
+  // Preserve software A+/A- inversion across live SSE/poll packets if the Pi daemon does not handle polarity natively
+  if (
+    !backendProvidedPolarity &&
+    polarity_inverted &&
+    rawReading !== undefined &&
+    reading_g !== null &&
+    Number.isFinite(reading_g)
+  ) {
+    reading_g = Number((-reading_g).toFixed(2));
+  }
 
   const hx711_channel: 'A' | 'B' =
     obj.hx711_channel === 'B' || obj.channel === 'B'
@@ -940,6 +971,18 @@ export function normalizeScaleStatus(raw: unknown, fallback: ScaleStatus): Scale
           : null
         : fallback.last_error,
   };
+}
+
+export function computeScalePollIntervalMs(
+  lastSseScaleAtMs: number | null,
+  nowMs: number,
+  hidden: boolean
+): number {
+  if (hidden) return 1500;
+  if (lastSseScaleAtMs !== null && nowMs - lastSseScaleAtMs < 1200) {
+    return 1500;
+  }
+  return 200;
 }
 
 export function normalizeHealthPayload(raw: HealthPayload): HealthPayload {
@@ -1059,4 +1102,191 @@ export function formatScanSourceLabel(
   if (source === 'pi-camera') return compact ? 'Pi Cam' : 'Pi Camera';
   if (source === 'device-camera') return compact ? 'Phone/Tablet Cam' : 'Phone / Tablet Camera';
   return compact ? 'Upload' : 'Browser Upload';
+}
+
+export function formatUptimeDuration(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+    return '—';
+  }
+  const total = Math.floor(seconds);
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  if (days > 0) return `${days}d ${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+}
+
+export function buildFallbackSystemMonitor(health: HealthPayload): {
+  collected_at: string;
+  hostname: string;
+  uptime_seconds: number | null;
+  cpu_percent: number | null;
+  cpu_per_core: number[];
+  cpu_temp_c: number | null;
+  cpu_freq_mhz: number | null;
+  load_avg: [number, number, number] | null;
+  throttled_raw: string | null;
+  undervoltage_now: boolean;
+  throttled_now: boolean;
+  mem_total_mb: number | null;
+  mem_used_mb: number | null;
+  mem_available_mb: number | null;
+  mem_percent: number | null;
+  swap_total_mb: number | null;
+  swap_used_mb: number | null;
+  disk_total_gb: number | null;
+  disk_used_gb: number | null;
+  disk_free_gb: number | null;
+  disk_percent: number | null;
+  net_interfaces: Array<{ name: string; ip: string | null; rx_kb: number | null; tx_kb: number | null }>;
+  processes: Array<{ pid: number; name: string; cpu_percent: number; mem_percent: number; mem_mb: number }>;
+} {
+  const totalMb = health.host.system_total_mb ?? health.host.memory?.system_total_mb ?? null;
+  const availMb = health.host.system_available_mb ?? health.host.memory?.system_available_mb ?? null;
+  const usedMb =
+    totalMb !== null && availMb !== null ? Number(Math.max(0, totalMb - availMb).toFixed(1)) : null;
+  const memPct =
+    totalMb && usedMb !== null && totalMb > 0 ? Number(((usedMb / totalMb) * 100).toFixed(1)) : null;
+
+  const diskTotal = health.storage.total_gb > 0 ? health.storage.total_gb : null;
+  const diskFree = health.storage.total_gb > 0 ? health.storage.free_gb : null;
+  const diskUsed =
+    diskTotal !== null && diskFree !== null
+      ? Number(Math.max(0, diskTotal - diskFree).toFixed(2))
+      : null;
+
+  return {
+    collected_at: new Date().toISOString(),
+    hostname: health.host.hostname,
+    uptime_seconds: health.host.uptime_seconds,
+    cpu_percent: null,
+    cpu_per_core: [],
+    cpu_temp_c: health.host.cpu_temp_c,
+    cpu_freq_mhz: null,
+    load_avg: null,
+    throttled_raw: health.host.throttled_raw ?? health.host.throttling?.raw ?? null,
+    undervoltage_now: Boolean(health.host.throttling?.undervoltage_now),
+    throttled_now: Boolean(health.host.throttling?.throttled_now),
+    mem_total_mb: totalMb,
+    mem_used_mb: usedMb,
+    mem_available_mb: availMb,
+    mem_percent: memPct,
+    swap_total_mb: null,
+    swap_used_mb: null,
+    disk_total_gb: diskTotal,
+    disk_used_gb: diskUsed,
+    disk_free_gb: diskFree,
+    disk_percent: diskTotal ? health.storage.used_percent : null,
+    net_interfaces: [],
+    processes: [],
+  };
+}
+
+export function sortWifiNetworks<
+  T extends { ssid: string; signal: number; security: string; in_use: boolean },
+>(networks: T[]): T[] {
+  const bySsid = new Map<string, T>();
+  for (const net of networks) {
+    const ssid = (net.ssid || '').trim();
+    if (!ssid) continue;
+    const prev = bySsid.get(ssid);
+    if (!prev || (net.in_use && !prev.in_use) || (!prev.in_use && net.signal > prev.signal)) {
+      bySsid.set(ssid, { ...net, ssid });
+    }
+  }
+  return Array.from(bySsid.values()).sort((a, b) => {
+    if (a.in_use !== b.in_use) return a.in_use ? -1 : 1;
+    if (b.signal !== a.signal) return b.signal - a.signal;
+    return a.ssid.localeCompare(b.ssid);
+  });
+}
+
+export function sortSavedWifiProfiles<
+  T extends { name: string; ssid: string; autoconnect: boolean; priority: number; in_use: boolean },
+>(profiles: T[]): T[] {
+  return [...profiles]
+    .filter((p) => (p.name || p.ssid || '').trim().length > 0)
+    .sort((a, b) => {
+      if (a.in_use !== b.in_use) return a.in_use ? -1 : 1;
+      if (a.autoconnect !== b.autoconnect) return a.autoconnect ? -1 : 1;
+      if (b.priority !== a.priority) return b.priority - a.priority;
+      return (a.ssid || a.name).localeCompare(b.ssid || b.name);
+    });
+}
+
+export interface AdvisoryLookalikeItem {
+  name: string;
+  source: 'model_runner_up' | 'geological_lookalike';
+  scorePct?: number;
+  specimenNumber?: string;
+  category?: string;
+  difference: string;
+}
+
+export function formatRockCategoryLabel(category: string | null | undefined): string {
+  switch (category) {
+    case 'igneous':
+      return 'Igneous Rock';
+    case 'sedimentary':
+      return 'Sedimentary Rock';
+    case 'metamorphic':
+      return 'Metamorphic Rock';
+    case 'rock':
+      return 'Rock';
+    default:
+      return category ? String(category).replace(/_/g, ' ') : 'Rock Specimen';
+  }
+}
+
+export function buildAdvisoryLookalikes(
+  scan: ScanRecord | null | undefined,
+  specimen: Specimen | null | undefined,
+  specimensById: Record<string, Specimen>
+): AdvisoryLookalikeItem[] {
+  if (!specimen) return [];
+
+  const items: AdvisoryLookalikeItem[] = [];
+  const seen = new Set<string>([specimen.name.trim().toLowerCase()]);
+
+  for (const lk of specimen.lookalikes ?? []) {
+    const key = lk.name.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    items.push({
+      name: lk.name,
+      source: 'geological_lookalike',
+      specimenNumber: lk.specimen_number,
+      category: lk.category,
+      difference: lk.difference,
+    });
+  }
+
+  const candidates = scan?.top_candidates ?? [];
+  for (const cand of candidates) {
+    const nameKey = cand.name.trim().toLowerCase();
+    if (
+      !nameKey ||
+      cand.class_id === specimen.id ||
+      seen.has(nameKey) ||
+      cand.score < 0.05
+    ) {
+      continue;
+    }
+    seen.add(nameKey);
+    const runnerSpec = specimensById[cand.class_id];
+    items.push({
+      name: runnerSpec?.name ?? cand.name,
+      source: 'model_runner_up',
+      scorePct: Number((cand.score * 100).toFixed(1)),
+      category: runnerSpec ? formatRockCategoryLabel(runnerSpec.category) : undefined,
+      difference:
+        runnerSpec?.diagnostic_features?.[0] ??
+        `Visual runner-up (${(cand.score * 100).toFixed(1)}% score) — confirm texture, hardness, and acid check physically.`,
+    });
+  }
+
+  return items;
 }
