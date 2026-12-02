@@ -156,3 +156,12 @@ def test_full_api_workflow_and_idempotency(tmp_path: Path) -> None:
         ok_clr = client.request("DELETE", "/api/scans", json={"confirm": "CLEAR_HISTORY"})
         assert ok_clr.status_code == 200
         assert client.get("/api/scans").json()["total"] == 0
+
+def test_camera_rotate_180_flag(monkeypatch):
+    from runtime.geopi.camera import CameraService
+
+    monkeypatch.delenv("GEOPI_CAMERA_ROTATE_180", raising=False)
+    assert CameraService().rotate_180 is True
+    monkeypatch.setenv("GEOPI_CAMERA_ROTATE_180", "0")
+    assert CameraService().rotate_180 is False
+    assert CameraService(rotate_180=True).rotate_180 is True

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import os
 import threading
 import time
 from dataclasses import dataclass
@@ -33,9 +34,14 @@ class CameraStatus:
 class CameraService:
     """Single-owner Picamera2 service with serialized capture."""
 
-    def __init__(self, width: int = 1296, height: int = 972) -> None:
+    def __init__(self, width: int = 1296, height: int = 972, rotate_180: bool | None = None) -> None:
         self.width = int(width)
         self.height = int(height)
+        # Camera is mounted upside down: rotate 180 degrees (hflip + vflip) in the sensor
+        # pipeline so captures and any preview come out upright. Set GEOPI_CAMERA_ROTATE_180=0 to disable.
+        if rotate_180 is None:
+            rotate_180 = os.environ.get("GEOPI_CAMERA_ROTATE_180", "1").strip().lower() not in {"0", "false", "no", "off"}
+        self.rotate_180 = bool(rotate_180)
         self._camera_lock = threading.Lock()
         self._picam2 = None
         self._ready = False
@@ -61,7 +67,15 @@ class CameraService:
                     return
                 self._model = str(info[0].get("Model", "ov5647")).upper()
                 cam = Picamera2()
-                config = cam.create_still_configuration(main={"size": (self.width, self.height)})
+                if self.rotate_180:
+                    from libcamera import Transform
+
+                    config = cam.create_still_configuration(
+                        main={"size": (self.width, self.height)},
+                        transform=Transform(hflip=1, vflip=1),
+                    )
+                else:
+                    config = cam.create_still_configuration(main={"size": (self.width, self.height)})
                 cam.configure(config)
                 cam.start()
                 time.sleep(0.4)
