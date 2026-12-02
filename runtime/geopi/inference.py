@@ -113,7 +113,13 @@ class InferenceEngine:
         cal_path = self.model_dir / "calibration.json"
         self.temperature = 1.0
         if cal_path.exists():
-            self.temperature = float(json.loads(cal_path.read_text(encoding="utf-8")).get("temperature", 1.0))
+            _cal = json.loads(cal_path.read_text(encoding="utf-8"))
+            self.temperature = float(_cal.get("temperature", 1.0))
+            _active = _cal.get("active_classes")
+            self.active_mask = (
+                np.array([1.0 if c["id"] in set(_active) else 0.0 for c in self.classes], dtype=np.float32)
+                if _active else None
+            )
         self.runtime_backend = RUNTIME_BACKEND
         self.runtime_version = RUNTIME_VERSION
 
@@ -147,6 +153,25 @@ class InferenceEngine:
         cal /= np.sum(cal)
         return cal, raw_out
 
+    def _apply_active_mask(self, probs: np.ndarray) -> np.ndarray:
+        """Scope the model to calibration.json "active_classes".
+
+        Dropped classes get probability 0 (no renormalisation, so the lost mass
+        shows up as low confidence). If the raw winner was a dropped class, the
+        best active score is capped below the unknown floor, so the gate returns
+        unknown_specimen instead of a wrong in-scope label.
+        """
+        mask = getattr(self, "active_mask", None)
+        if mask is None:
+            return probs
+        raw_top = int(np.argmax(probs))
+        out = probs * mask
+        if mask[raw_top] == 0.0:
+            m = float(out.max())
+            if m > 0.30:
+                out = out * (0.30 / m)
+        return out
+
     def _predict_dual(self, img: Image.Image) -> InferenceResult:
         t0 = time.perf_counter()
         base = ImageOps.exif_transpose(img).convert("RGB")
@@ -161,6 +186,7 @@ class InferenceEngine:
         inference_ms = (time.perf_counter() - t0) * 1000.0
 
         probs = self.dual_weights[0] * pg + self.dual_weights[1] * pi
+        probs = self._apply_active_mask(probs)
         order = np.argsort(-probs)
         i1, i2 = int(order[0]), int(order[1])
         return InferenceResult(

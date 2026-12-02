@@ -19,5 +19,15 @@
     "test_selective_accuracy": 0.8615,
     "test_selective_coverage": 0.4333
   },
-  "notes": "accept_min_margin is 0.0 because the v8c threshold sweep used top-1 probability only. OOS rejection was not recorded for v8c. Probabilities are temperature-scaled before thresholding."
+  "notes": "accept_min_margin is 0.0 because the v8c threshold sweep used top-1 probability only. OOS rejection was not recorded for v8c. Probabilities are temperature-scaled before thresholding.",
+  "active_classes": [
+    "granite",
+    "obsidian",
+    "scoria",
+    "limestone",
+    "coal",
+    "gneiss",
+    "schist",
+    "marble"
+  ]
 }

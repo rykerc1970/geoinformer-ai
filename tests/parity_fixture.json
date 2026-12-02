@@ -51,11 +51,11 @@
         -128,
         -128
       ],
-      "top1_id": "basalt",
-      "top1_score": 0.739875,
-      "top2_id": "scoria",
-      "top2_score": 0.247223,
-      "decision_status": "accepted_prediction"
+      "top1_id": "scoria",
+      "top1_score": 0.247223,
+      "top2_id": "limestone",
+      "top2_score": 0.002876,
+      "decision_status": "unknown_specimen"
     },
     "rhyolite": {
       "image_path": "data/references/rhyolite.jpg",
@@ -78,10 +78,10 @@
         -126,
         -127
       ],
-      "top1_id": "pumice",
-      "top1_score": 0.324599,
-      "top2_id": "limestone",
-      "top2_score": 0.151752,
+      "top1_id": "limestone",
+      "top1_score": 0.151752,
+      "top2_id": "gneiss",
+      "top2_score": 0.150034,
       "decision_status": "unknown_specimen"
     },
     "obsidian": {
@@ -132,11 +132,11 @@
         -128,
         -127
       ],
-      "top1_id": "pumice",
-      "top1_score": 0.878842,
-      "top2_id": "scoria",
-      "top2_score": 0.03832,
-      "decision_status": "accepted_prediction"
+      "top1_id": "scoria",
+      "top1_score": 0.03832,
+      "top2_id": "limestone",
+      "top2_score": 0.013346,
+      "decision_status": "unknown_specimen"
     },
     "scoria": {
       "image_path": "data/references/scoria.jpg",
@@ -161,8 +161,8 @@
       ],
       "top1_id": "scoria",
       "top1_score": 0.672971,
-      "top2_id": "pumice",
-      "top2_score": 0.199124,
+      "top2_id": "limestone",
+      "top2_score": 0.002798,
       "decision_status": "verification_required"
     },
     "conglomerate": {
@@ -188,8 +188,8 @@
       ],
       "top1_id": "limestone",
       "top1_score": 0.316441,
-      "top2_id": "conglomerate",
-      "top2_score": 0.127617,
+      "top2_id": "gneiss",
+      "top2_score": 0.077451,
       "decision_status": "unknown_specimen"
     },
     "sandstone": {
@@ -213,11 +213,11 @@
         -125,
         -127
       ],
-      "top1_id": "sandstone",
-      "top1_score": 0.960907,
-      "top2_id": "marble",
-      "top2_score": 0.010539,
-      "decision_status": "accepted_prediction"
+      "top1_id": "marble",
+      "top1_score": 0.010539,
+      "top2_id": "limestone",
+      "top2_score": 0.005535,
+      "decision_status": "unknown_specimen"
     },
     "shale": {
       "image_path": "data/references/shale.jpg",
@@ -240,11 +240,11 @@
         -113,
         -124
       ],
-      "top1_id": "sandstone",
-      "top1_score": 0.428893,
-      "top2_id": "scoria",
-      "top2_score": 0.178491,
-      "decision_status": "verification_required"
+      "top1_id": "scoria",
+      "top1_score": 0.178491,
+      "top2_id": "limestone",
+      "top2_score": 0.051907,
+      "decision_status": "unknown_specimen"
     },
     "limestone": {
       "image_path": "data/references/limestone.jpg",
@@ -269,8 +269,8 @@
       ],
       "top1_id": "limestone",
       "top1_score": 0.556406,
-      "top2_id": "sandstone",
-      "top2_score": 0.157482,
+      "top2_id": "marble",
+      "top2_score": 0.04365,
       "decision_status": "verification_required"
     },
     "fossil_limestone": {
@@ -294,11 +294,11 @@
         -127,
         -123
       ],
-      "top1_id": "basalt",
-      "top1_score": 0.373449,
-      "top2_id": "limestone",
-      "top2_score": 0.249527,
-      "decision_status": "verification_required"
+      "top1_id": "limestone",
+      "top1_score": 0.249527,
+      "top2_id": "coal",
+      "top2_score": 0.026639,
+      "decision_status": "unknown_specimen"
     },
     "coal": {
       "image_path": "data/references/coal.jpg",
@@ -323,8 +323,8 @@
       ],
       "top1_id": "coal",
       "top1_score": 0.980769,
-      "top2_id": "shale",
-      "top2_score": 0.009688,
+      "top2_id": "gneiss",
+      "top2_score": 0.002385,
       "decision_status": "accepted_prediction"
     },
     "gneiss": {
@@ -429,11 +429,11 @@
         -124,
         -107
       ],
-      "top1_id": "shale",
-      "top1_score": 0.39124,
-      "top2_id": "coal",
-      "top2_score": 0.340988,
-      "decision_status": "verification_required"
+      "top1_id": "coal",
+      "top1_score": 0.3,
+      "top2_id": "limestone",
+      "top2_score": 0.029856,
+      "decision_status": "unknown_specimen"
     }
   }
 }
