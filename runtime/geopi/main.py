@@ -22,10 +22,13 @@ from runtime.geopi.inference import InferenceEngine
 from runtime.geopi.knowledge_base import KnowledgeBase
 from runtime.geopi.pipeline import InvalidUploadError, ScanPipeline, format_scan_response
 from runtime.geopi.scale import ScaleService, load_legacy_calibration
+from runtime.geopi import system as system_ctl
 from runtime.geopi import wifi as wifi_ctl
 from runtime.geopi.schemas import (
     ClearHistoryRequest,
+    PowerActionRequest,
     ScaleCalibrationRequest,
+    ScaleConfigRequest,
     ScaleTareRequest,
     VerificationPatchRequest,
     WifiConnectRequest,
@@ -364,6 +367,41 @@ def create_app(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    @app.get("/api/admin/system")
+    def get_system_monitor() -> dict:
+        return system_ctl.collect_system_monitor(cfg.data_root)
+
+    @app.post("/api/admin/power")
+    def power_action(body: PowerActionRequest) -> dict:
+        # Explicit POST with a literal confirmation token only. Nothing else triggers this.
+        if body.action not in ("reboot", "poweroff"):
+            raise HTTPException(status_code=400, detail="action must be 'reboot' or 'poweroff'.")
+        if body.confirm != system_ctl.POWER_CONFIRM:
+            raise HTTPException(status_code=400, detail="Missing power confirmation token.")
+        if pipeline.is_busy():
+            raise HTTPException(status_code=409, detail="A scan is running; wait for it to finish.")
+        try:
+            message = system_ctl.schedule_power_action(body.action)
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        return {"ok": True, "action": body.action, "message": message}
+
+    @app.post("/api/scale/config")
+    def configure_scale(body: ScaleConfigRequest) -> dict:
+        valid_pins = range(2, 28)
+        if body.dt_bcm not in valid_pins or body.sck_bcm not in valid_pins or body.dt_bcm == body.sck_bcm:
+            raise HTTPException(status_code=400, detail="dt_bcm and sck_bcm must be different BCM pins 2-27.")
+        if body.channel != "A" or body.gain != 128 or body.rate_sps != 10 or body.polarity_inverted:
+            raise HTTPException(
+                status_code=409,
+                detail="This build supports channel A, gain 128, 10 SPS, normal polarity only. Only the pins can change.",
+            )
+        try:
+            scale_svc.reconfigure_pins(body.dt_bcm, body.sck_bcm)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        return scale_svc.get_status().to_dict()
 
     @app.get("/api/scale/status")
     def get_scale_status() -> dict:

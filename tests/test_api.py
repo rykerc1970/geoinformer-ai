@@ -182,3 +182,19 @@ def test_wifi_and_stream_routes_exist(tmp_path: Path) -> None:
         assert {"available", "networks", "saved_networks", "error"} <= set(body)
         assert client.post("/api/admin/wifi/connect", json={"ssid": ""}).status_code == 400
         assert client.delete("/api/admin/wifi/saved", params={"name": "x"}).status_code in (400, 200)
+
+
+def test_system_power_scale_config_routes(tmp_path: Path) -> None:
+    app, _ = _make_test_app(tmp_path)
+    with TestClient(app) as client:
+        s = client.get("/api/admin/system")
+        assert s.status_code == 200
+        body = s.json()
+        for key in ("hostname", "cpu_percent", "mem_total_mb", "disk_percent", "net_interfaces", "processes"):
+            assert key in body
+        # power must never fire without the exact confirmation token
+        assert client.post("/api/admin/power", json={"action": "reboot", "confirm": "yes"}).status_code == 400
+        assert client.post("/api/admin/power", json={"action": "format", "confirm": "CONFIRM_POWER_ACTION"}).status_code == 400
+        assert client.post("/api/scale/config", json={"dt_bcm": 5, "sck_bcm": 5}).status_code == 400
+        assert client.post("/api/scale/config", json={"dt_bcm": 5, "sck_bcm": 6, "gain": 64}).status_code == 409
+        assert client.post("/api/scale/config", json={"dt_bcm": 22, "sck_bcm": 23}).status_code == 409  # simulated backend

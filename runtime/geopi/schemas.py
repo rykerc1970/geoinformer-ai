@@ -39,3 +39,17 @@ class WifiUpdateRequest(BaseModel):
     password: str | None = None
     autoconnect: bool | None = None
     priority: int | None = None
+
+
+class ScaleConfigRequest(BaseModel):
+    dt_bcm: int
+    sck_bcm: int
+    polarity_inverted: bool = False
+    rate_sps: int = 10
+    channel: str = "A"
+    gain: int = 128
+
+
+class PowerActionRequest(BaseModel):
+    action: str
+    confirm: str

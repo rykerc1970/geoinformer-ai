@@ -301,6 +301,14 @@ class ScaleService:
             self._thread = None
         self.backend.close()
 
+    def reconfigure_pins(self, dt_bcm: int, sck_bcm: int) -> None:
+        """Re-open the real HX711 backend on new BCM pins (in memory only, not persisted)."""
+        if not isinstance(self.backend, LgpioHX711Backend):
+            raise ValueError("Pin changes are only supported on the real HX711 backend.")
+        self.stop()
+        self.backend = LgpioHX711Backend(int(dt_bcm), int(sck_bcm))
+        self.start()
+
     def _run_loop(self) -> None:
         while not self._stop_event.is_set():
             if not self._connected:
