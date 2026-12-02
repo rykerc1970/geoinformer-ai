@@ -1290,3 +1290,34 @@ export function buildAdvisoryLookalikes(
 
   return items;
 }
+
+/**
+ * Near-decision suspects: when the station is not sure, name the top two candidates.
+ * Shown only for verification_required scans, or unknown scans whose best score is at
+ * least SUSPECT_MIN_TOP1 (close to the 0.35 unknown floor). Clearly out-of-scope objects
+ * (e.g. tape, best score about 0.26 to 0.29 in the 10-scan test) keep a clean unknown.
+ * Candidates below SUSPECT_MIN_SCORE are never named.
+ */
+export const SUSPECT_MIN_TOP1 = 0.3;
+export const SUSPECT_MIN_SCORE = 0.1;
+
+export function suspectedCandidates(
+  scan: ScanRecord | null
+): Array<{ class_id: string; name: string; score: number }> {
+  if (!scan) return [];
+  const status = scan.decision_status;
+  if (status !== 'verification_required' && status !== 'unknown_specimen') return [];
+  const cands = [...(scan.top_candidates ?? [])].sort((a, b) => b.score - a.score);
+  if (cands.length === 0) return [];
+  if (status === 'unknown_specimen' && cands[0].score < SUSPECT_MIN_TOP1) return [];
+  return cands.filter((c) => c.score >= SUSPECT_MIN_SCORE).slice(0, 2);
+}
+
+export function formatSuspectedLabel(
+  scan: ScanRecord | null
+): string | null {
+  const s = suspectedCandidates(scan);
+  if (s.length === 0) return null;
+  const part = (c: { name: string; score: number }) => `${c.name} (${(c.score * 100).toFixed(0)}%)`;
+  return s.length === 1 ? `Suspected: ${part(s[0])}` : `Suspected: ${part(s[0])} or ${part(s[1])}`;
+}

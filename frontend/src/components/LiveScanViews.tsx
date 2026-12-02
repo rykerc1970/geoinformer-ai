@@ -13,6 +13,7 @@ import {
   detectReversedWiring,
   formatMassReadout,
   formatScanSourceLabel,
+  formatSuspectedLabel,
   resolveDisplayedSpecimen,
 } from '../utils/workstationLogic';
 import { SpecimenProfile } from './SpecimenProfile';
@@ -108,6 +109,8 @@ export function LiveScanViews({
               : []),
           ]
         : [];
+
+  const suspectedLabel = formatSuspectedLabel(scan ?? null);
 
   const margin =
     scan && scan.top1_score !== null && scan.runner_up_score !== null
@@ -436,6 +439,12 @@ export function LiveScanViews({
                 <h2 className="text-xl font-bold text-[var(--text-primary)] mt-0.5">
                   {scan.predicted_name ?? 'No Class Accepted'}
                 </h2>
+                {suspectedLabel && (
+                  <p data-testid="suspected-candidates" className="text-sm text-[var(--text-secondary)] mt-1">
+                    {suspectedLabel}
+                    <span className="text-xs text-[var(--text-muted)]"> (low confidence, verify physically)</span>
+                  </p>
+                )}
               </div>
               <div className="text-right font-mono tabular-nums">
                 <div className="text-lg font-bold text-[var(--text-primary)]">

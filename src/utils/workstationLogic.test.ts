@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatSuspectedLabel,
   assessDeviceCameraSupport,
   buildDeviceCameraConstraints,
   buildFallbackSystemMonitor,
@@ -828,3 +829,26 @@ test('buildFallbackSystemMonitor derives memory and disk usage from health paylo
   assert.equal(mon.disk_used_gb, 10);
 });
 
+
+function suspectScan(status: string, cands: Array<[string, number]>): ScanRecord {
+  return {
+    decision_status: status,
+    top_candidates: cands.map(([id, score]) => ({ class_id: id, name: id[0].toUpperCase() + id.slice(1), score })),
+  } as unknown as ScanRecord;
+}
+
+test('suspected candidates: shown near a decision, hidden for clearly out-of-scope objects', () => {
+  assert.equal(
+    formatSuspectedLabel(suspectScan('verification_required', [['obsidian', 0.52], ['basalt', 0.22], ['coal', 0.05]])),
+    'Suspected: Obsidian (52%) or Basalt (22%)'
+  );
+  // tape-like scan: unknown with best score about 0.27, no guesses
+  assert.equal(formatSuspectedLabel(suspectScan('unknown_specimen', [['obsidian', 0.27], ['basalt', 0.2]])), null);
+  // unknown but close to the floor
+  assert.equal(
+    formatSuspectedLabel(suspectScan('unknown_specimen', [['sandstone', 0.319], ['shale', 0.15]])),
+    'Suspected: Sandstone (32%) or Shale (15%)'
+  );
+  assert.equal(formatSuspectedLabel(suspectScan('accepted_prediction', [['obsidian', 0.9]])), null);
+  assert.equal(formatSuspectedLabel(null), null);
+});
