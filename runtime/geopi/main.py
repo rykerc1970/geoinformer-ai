@@ -22,11 +22,14 @@ from runtime.geopi.inference import InferenceEngine
 from runtime.geopi.knowledge_base import KnowledgeBase
 from runtime.geopi.pipeline import InvalidUploadError, ScanPipeline, format_scan_response
 from runtime.geopi.scale import ScaleService, load_legacy_calibration
+from runtime.geopi import wifi as wifi_ctl
 from runtime.geopi.schemas import (
     ClearHistoryRequest,
     ScaleCalibrationRequest,
     ScaleTareRequest,
     VerificationPatchRequest,
+    WifiConnectRequest,
+    WifiUpdateRequest,
 )
 from runtime.geopi.storage import MediaStorage
 
@@ -117,6 +120,76 @@ def create_app(
     @app.get("/api/health")
     def get_health() -> dict:
         return collect_health_payload(cfg, cam_svc, scale_svc, engine, gate, db, storage)
+
+    @app.get("/api/camera/stream")
+    def stream_camera() -> StreamingResponse:
+        status = cam_svc.get_status()
+        if not status.ready:
+            raise HTTPException(status_code=503, detail=status.error or "Camera not ready.")
+
+        def frame_generator():
+            fails = 0
+            try:
+                while True:
+                    if pipeline.is_busy():
+                        time.sleep(0.15)
+                        continue
+                    try:
+                        frame = cam_svc.capture_preview_jpeg(max_width=640, quality=70)
+                        fails = 0
+                    except CameraUnavailableError:
+                        break
+                    except Exception:
+                        # one bad frame (e.g. capture raced a scan) must not kill the stream
+                        fails += 1
+                        if fails >= 5:
+                            break
+                        time.sleep(0.3)
+                        continue
+                    yield (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n"
+                        + f"Content-Length: {len(frame)}\r\n\r\n".encode("ascii")
+                        + frame
+                        + b"\r\n"
+                    )
+                    time.sleep(0.18)
+            except GeneratorExit:
+                return
+
+        return StreamingResponse(
+            frame_generator(),
+            media_type="multipart/x-mixed-replace; boundary=frame",
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    @app.get("/api/admin/wifi")
+    def get_wifi(scan: bool = Query(default=False)) -> dict:
+        return wifi_ctl.get_status(scan=scan)
+
+    @app.post("/api/admin/wifi/connect")
+    def connect_wifi(body: WifiConnectRequest) -> dict:
+        try:
+            return wifi_ctl.connect(body.ssid, body.password, body.profile_name, body.hidden, body.autoconnect)
+        except wifi_ctl.WifiError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.patch("/api/admin/wifi/saved")
+    def update_saved_wifi(body: WifiUpdateRequest) -> dict:
+        try:
+            return wifi_ctl.update_saved(body.profile_name, body.ssid, body.password, body.autoconnect, body.priority)
+        except wifi_ctl.WifiError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.delete("/api/admin/wifi/saved")
+    def delete_saved_wifi(name: str = Query(min_length=1)) -> dict:
+        try:
+            return wifi_ctl.delete_saved(name)
+        except wifi_ctl.WifiError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @app.get("/api/specimens")
     def list_specimens() -> dict:

@@ -121,3 +121,20 @@ class CameraService:
             rgb_img = im.convert("RGB")
         capture_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return raw_bytes, rgb_img, capture_ms
+
+    def capture_preview_jpeg(self, max_width: int = 640, quality: int = 70) -> bytes:
+        """Small JPEG for the live preview stream (same orientation as captures)."""
+        if not self._ready or self._picam2 is None:
+            raise CameraUnavailableError(self._error or "Camera is not initialized.")
+        buf = io.BytesIO()
+        with self._camera_lock:
+            self._picam2.capture_file(buf, format="jpeg")
+        with Image.open(io.BytesIO(buf.getvalue())) as im:
+            im.load()
+            rgb = im.convert("RGB")
+        if rgb.width > max_width:
+            h = max(1, round(rgb.height * max_width / rgb.width))
+            rgb = rgb.resize((max_width, h), Image.BILINEAR)
+        out = io.BytesIO()
+        rgb.save(out, format="JPEG", quality=int(quality))
+        return out.getvalue()

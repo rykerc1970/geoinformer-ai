@@ -24,3 +24,18 @@ class ScaleCalibrationRequest(BaseModel):
     confirm: bool
     operator_note: str = Field(default="", max_length=300)
     zero_offset_counts_override: float | None = None
+
+class WifiConnectRequest(BaseModel):
+    ssid: str | None = None
+    password: str | None = None
+    profile_name: str | None = None
+    hidden: bool = False
+    autoconnect: bool = True
+
+
+class WifiUpdateRequest(BaseModel):
+    profile_name: str
+    ssid: str | None = None
+    password: str | None = None
+    autoconnect: bool | None = None
+    priority: int | None = None

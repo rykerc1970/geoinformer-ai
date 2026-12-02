@@ -165,3 +165,20 @@ def test_camera_rotate_180_flag(monkeypatch):
     monkeypatch.setenv("GEOPI_CAMERA_ROTATE_180", "0")
     assert CameraService().rotate_180 is False
     assert CameraService(rotate_180=True).rotate_180 is True
+
+
+def test_wifi_terse_parse_and_routes():
+    from runtime.geopi.wifi import _split_terse
+
+    assert _split_terse(r"*:My\:Net:80:2412 MHz:WPA2") == ["*", "My:Net", "80", "2412 MHz", "WPA2"]
+
+
+def test_wifi_and_stream_routes_exist(tmp_path: Path) -> None:
+    app, _ = _make_test_app(tmp_path)
+    with TestClient(app) as client:
+        r = client.get("/api/admin/wifi")
+        assert r.status_code == 200
+        body = r.json()
+        assert {"available", "networks", "saved_networks", "error"} <= set(body)
+        assert client.post("/api/admin/wifi/connect", json={"ssid": ""}).status_code == 400
+        assert client.delete("/api/admin/wifi/saved", params={"name": "x"}).status_code in (400, 200)
