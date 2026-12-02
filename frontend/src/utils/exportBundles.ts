@@ -149,7 +149,7 @@ export async function exportRetrainDatasetZip(
       '  retrain_manifest.csv / .json              -> Full predictions, confidence scores, scale mass, and bench notes.',
       '',
       'Recommended fine-tuning workflow (on training PC, not on Pi 3B):',
-      '  1. Merge dataset/<class_id>/ images into your existing 16-class training split (do not train on failures alone to avoid catastrophic forgetting).',
+      '  1. Merge dataset/<class_id>/ images into your existing training split (do not train on failures alone to avoid catastrophic forgetting).',
       '  2. Fine-tune MobileNetV2 with lower learning rate + balanced sampling.',
       '  3. Re-export INT8 LiteRT (.tflite) and re-run calibration.json threshold tuning on validation split.',
       '  4. Sync updated model_dir to /home/pi/geopi-bench and verify parity tests pass.',

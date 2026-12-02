@@ -3,6 +3,7 @@ import { ArrowUp, HelpCircle } from 'lucide-react';
 import type { Specimen } from '../types';
 import { formatRockCategoryLabel } from '../utils/workstationLogic';
 import { SpecimenProfile } from './SpecimenProfile';
+import { isActiveClass } from '../data/activeClasses';
 
 interface AtlasViewProps {
   specimens: Specimen[];
@@ -14,8 +15,11 @@ export function AtlasView({ specimens }: AtlasViewProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
-  const visible = specimens.filter((s) => category === 'all' || s.category === category);
-  const selected = visible.find((s) => s.id === selectedId) ?? visible[0] ?? specimens[0];
+  const supported = specimens.filter((s) => isActiveClass(s.id));
+  const referenceOnly = specimens.filter((s) => !isActiveClass(s.id));
+  const countOf = (cat: string) => supported.filter((s) => s.category === cat).length;
+  const visible = supported.filter((s) => category === 'all' || s.category === category);
+  const selected = visible.find((s) => s.id === selectedId) ?? visible[0] ?? supported[0] ?? specimens[0];
 
   const handleSelectSpecimen = (id: string) => {
     setSelectedId(id);
@@ -31,7 +35,7 @@ export function AtlasView({ specimens }: AtlasViewProps) {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-            Rock Atlas (16 Supported Classes)
+            Rock Atlas ({supported.length} Supported Classes)
           </h1>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Igneous, sedimentary, and metamorphic references with mineral composition, origin, and lab kit lookalikes
@@ -41,10 +45,10 @@ export function AtlasView({ specimens }: AtlasViewProps) {
         <div className="w-full lg:w-auto overflow-x-auto">
           <div className="inline-flex items-center gap-1 p-1 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] min-w-max">
             {[
-              { id: 'all', label: 'All (16)' },
-              { id: 'igneous', label: 'Igneous (6)' },
-              { id: 'sedimentary', label: 'Sedimentary (6)' },
-              { id: 'metamorphic', label: 'Metamorphic (4)' },
+              { id: 'all', label: `All (${supported.length})` },
+              { id: 'igneous', label: `Igneous (${countOf('igneous')})` },
+              { id: 'sedimentary', label: `Sedimentary (${countOf('sedimentary')})` },
+              { id: 'metamorphic', label: `Metamorphic (${countOf('metamorphic')})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -159,6 +163,17 @@ export function AtlasView({ specimens }: AtlasViewProps) {
             </>
           )}
 
+          {referenceOnly.length > 0 && (
+            <details className="panel-card p-4 sm:p-5 text-xs text-[var(--text-secondary)]">
+              <summary className="cursor-pointer font-bold text-[var(--text-primary)]">
+                Reference only, not classified by this station ({referenceOnly.length})
+              </summary>
+              <p className="mt-2 leading-relaxed">
+                {referenceOnly.map((s) => s.name).join(', ')}. Scans of these rocks return unknown specimen.
+              </p>
+            </details>
+          )}
+
           {/* Out-of-Scope / Unknown Specimen guidance */}
           <section className="panel-card p-4 sm:p-5 flex items-start gap-3">
             <HelpCircle className="w-5 h-5 text-[var(--ochre)] shrink-0 mt-0.5" aria-hidden="true" />
@@ -167,10 +182,10 @@ export function AtlasView({ specimens }: AtlasViewProps) {
                 Out of Scope / Unknown Rock Policy
               </h2>
               <p className="leading-relaxed">
-                Lab-kit varieties outside the 16 primary rock classes (such as pegmatite, breccia, quartzite, or
-                phyllite below the calibrated 35% open-set floor) are flagged as{' '}
+                Rocks outside the {supported.length} supported classes (for example basalt, sandstone, shale, or
+                lab-kit varieties such as pegmatite, breccia, quartzite, or phyllite) are flagged as{' '}
                 <span className="font-mono font-semibold text-[var(--text-primary)]">unknown_specimen</span> instead of
-                forcing a guess. The primary CNN classifies the 16 rock types independently, while lookalike notes remain
+                forcing a guess. The station classifies only the {supported.length} supported rock types, while lookalike notes remain
                 advisory for physical hand-lens, acid, and hardness checks.
               </p>
             </div>

@@ -46,7 +46,7 @@ export function SpecimenProfile({
           <div>
             <p className="text-xs text-[var(--text-muted)]">Classroom Bench Protocol · Rocks-Only Model</p>
             <h2 className="text-base font-bold text-[var(--text-primary)] mt-0.5">
-              Pre-Capture Workflow (16 Rock Classes)
+              Pre-Capture Workflow (8 Rock Classes)
             </h2>
           </div>
           <span className="text-xs font-mono text-[var(--text-muted)]">Igneous · Sedimentary · Metamorphic</span>
