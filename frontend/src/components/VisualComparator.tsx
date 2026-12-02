@@ -59,6 +59,17 @@ export function VisualComparator({
   const [piStreamStatus, setPiStreamStatus] = useState<'connecting' | 'active' | 'unavailable'>('connecting');
   const [piStreamEpoch, setPiStreamEpoch] = useState(0);
 
+  // Auto-retry the live stream: the stream drops while a capture holds the camera or the
+  // server restarts it, so reconnect on its own instead of waiting for a manual retry.
+  useEffect(() => {
+    if (piStreamStatus !== 'unavailable') return undefined;
+    const timer = window.setTimeout(() => {
+      setPiStreamStatus('connecting');
+      setPiStreamEpoch((e) => e + 1);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [piStreamStatus]);
+
   const [facingMode, setFacingMode] = useState<DeviceCameraFacing>('environment');
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
