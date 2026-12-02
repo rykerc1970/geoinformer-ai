@@ -66,9 +66,10 @@ export function AtlasView({ specimens }: AtlasViewProps) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <div className="md:col-span-5 space-y-4 md:sticky md:top-4 md:self-start">
         <div
           ref={listRef}
-          className="md:col-span-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2 gap-2.5"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 auto-rows-fr"
         >
           {visible.map((sp) => {
             const active = sp.id === selected.id;
@@ -77,7 +78,7 @@ export function AtlasView({ specimens }: AtlasViewProps) {
                 key={sp.id}
                 type="button"
                 onClick={() => handleSelectSpecimen(sp.id)}
-                className={`panel-card text-left p-2.5 flex items-center gap-3 transition-colors ${
+                className={`panel-card text-left p-2.5 flex items-center gap-3 h-[84px] transition-colors ${
                   active
                     ? 'border-[var(--ochre-bright)] ring-1 ring-[#D4942A]/35'
                     : 'hover:border-[var(--border-strong)]'
@@ -91,7 +92,7 @@ export function AtlasView({ specimens }: AtlasViewProps) {
                     className="max-w-full max-h-full object-contain rounded bg-white shadow-xs"
                   />
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 space-y-0.5">
                   <div className="text-xs font-bold text-[var(--text-primary)] truncate">
                     {sp.name}
                   </div>
@@ -106,6 +107,35 @@ export function AtlasView({ specimens }: AtlasViewProps) {
               </button>
             );
           })}
+        </div>
+
+          {referenceOnly.length > 0 && (
+            <details className="panel-card p-3.5 text-xs text-[var(--text-secondary)]">
+              <summary className="cursor-pointer font-bold text-[var(--text-primary)]">
+                Reference only, not classified by this station ({referenceOnly.length})
+              </summary>
+              <p className="mt-2 leading-relaxed">
+                {referenceOnly.map((s) => s.name).join(', ')}. Scans of these rocks return unknown specimen.
+              </p>
+            </details>
+          )}
+
+          {/* Out-of-Scope / Unknown Specimen guidance */}
+          <section className="panel-card p-3.5 flex items-start gap-3">
+            <HelpCircle className="w-5 h-5 text-[var(--ochre)] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+              <h2 className="font-bold text-[var(--text-primary)]">
+                Out of Scope / Unknown Rock Policy
+              </h2>
+              <p className="leading-relaxed">
+                Rocks outside the {supported.length} supported classes (for example basalt, sandstone, shale, or
+                lab-kit varieties such as pegmatite, breccia, quartzite, or phyllite) are flagged as{' '}
+                <span className="font-mono font-semibold text-[var(--text-primary)]">unknown_specimen</span> instead of
+                forcing a guess. The station classifies only the {supported.length} supported rock types, while lookalike notes remain
+                advisory for physical hand-lens, acid, and hardness checks.
+              </p>
+            </div>
+          </section>
         </div>
 
         <div ref={detailRef} className="md:col-span-7 space-y-5 scroll-mt-4">
@@ -162,34 +192,6 @@ export function AtlasView({ specimens }: AtlasViewProps) {
               <SpecimenProfile specimen={selected} mode="full" />
             </>
           )}
-
-          {referenceOnly.length > 0 && (
-            <details className="panel-card p-4 sm:p-5 text-xs text-[var(--text-secondary)]">
-              <summary className="cursor-pointer font-bold text-[var(--text-primary)]">
-                Reference only, not classified by this station ({referenceOnly.length})
-              </summary>
-              <p className="mt-2 leading-relaxed">
-                {referenceOnly.map((s) => s.name).join(', ')}. Scans of these rocks return unknown specimen.
-              </p>
-            </details>
-          )}
-
-          {/* Out-of-Scope / Unknown Specimen guidance */}
-          <section className="panel-card p-4 sm:p-5 flex items-start gap-3">
-            <HelpCircle className="w-5 h-5 text-[var(--ochre)] shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-1 text-xs text-[var(--text-secondary)]">
-              <h2 className="font-bold text-[var(--text-primary)]">
-                Out of Scope / Unknown Rock Policy
-              </h2>
-              <p className="leading-relaxed">
-                Rocks outside the {supported.length} supported classes (for example basalt, sandstone, shale, or
-                lab-kit varieties such as pegmatite, breccia, quartzite, or phyllite) are flagged as{' '}
-                <span className="font-mono font-semibold text-[var(--text-primary)]">unknown_specimen</span> instead of
-                forcing a guess. The station classifies only the {supported.length} supported rock types, while lookalike notes remain
-                advisory for physical hand-lens, acid, and hardness checks.
-              </p>
-            </div>
-          </section>
         </div>
       </div>
     </div>
